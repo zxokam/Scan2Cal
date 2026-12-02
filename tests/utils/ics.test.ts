@@ -54,6 +54,16 @@ describe("buildIcs", () => {
     expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20260630T235959Z;BYDAY=MO,WE");
   });
 
+  it("never emits RRULE when the end date is missing (until: null)", () => {
+    const ics = buildIcs(
+      [ev({ date: "2026-03-16", startTime: "08:00", endTime: "10:00", recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] } })],
+      "Asia/Kuala_Lumpur"
+    );
+    expect(ics).not.toContain("RRULE");
+    // Still exported as a single event
+    expect(ics).toContain("BEGIN:VEVENT");
+  });
+
   it("emits EXDATE for excluded dates", () => {
     const ics = buildIcs(
       [ev({ date: "2026-03-16", startTime: "08:00", recurrence: { freq: "weekly", until: "2026-06-30", excludedDates: ["2026-03-23"] } })],

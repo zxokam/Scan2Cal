@@ -309,7 +309,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                 set({
                   recurrence: draft.recurrence
                     ? { ...draft.recurrence, freq }
-                    : { freq, until: draft.date ?? "", excludedDates: [] },
+                    : { freq, until: draft.date ?? null, excludedDates: [] },
                 })
               }
               options={[
@@ -319,7 +319,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               ]}
             />
             {!draft.recurrence && (
-              <Button variant="secondary" size="sm" className="mt-2" onClick={() => set({ recurrence: { freq: "weekly", until: draft.date ?? "", excludedDates: [] } })}>
+              <Button variant="secondary" size="sm" className="mt-2" onClick={() => set({ recurrence: { freq: "weekly", until: draft.date ?? null, excludedDates: [] } })}>
                 Enable recurrence
               </Button>
             )}
@@ -360,7 +360,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                   id="ev-until"
                   type="date"
                   className="input"
-                  value={draft.recurrence.until}
+                  value={draft.recurrence.until ?? ""}
                   onChange={(e) =>
                     isValidDateStr(e.target.value) &&
                     draft.recurrence &&

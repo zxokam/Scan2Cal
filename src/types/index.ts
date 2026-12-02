@@ -17,8 +17,8 @@ export interface RecurrenceRule {
   freq: RecurrenceFreq;
   /** Comma-separated weekday numbers when freq = weekly. Empty = same weekday as date. */
   byDay?: WeekdayNum[];
-  /** Inclusive end date YYYY-MM-DD (semester end). */
-  until: string;
+  /** Inclusive end date YYYY-MM-DD (semester end). Null = not yet known; never synced indefinitely. */
+  until: string | null;
   /** ISO dates to skip (semester breaks, public holidays). */
   excludedDates: string[];
 }

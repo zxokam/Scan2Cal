@@ -34,8 +34,12 @@ export async function GET(req: Request) {
     return res;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not start Google sign-in.";
+    // APP_URL may be unset: fall back to the request's public host (the
+    // Host header), never to the internal bind address (0.0.0.0:8080).
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+    const proto = host.includes("localhost") || host.includes("0.0.0.0") ? "http" : "https";
     return NextResponse.redirect(
-      `${url.origin}${returnTo.startsWith("/") ? returnTo : "/"}?authError=${encodeURIComponent(message)}`
+      `${proto}://${host}${returnTo.startsWith("/") ? returnTo : "/"}?authError=${encodeURIComponent(message)}`
     );
   }
 }

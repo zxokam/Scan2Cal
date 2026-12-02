@@ -76,6 +76,38 @@ describe("normalizeEvent", () => {
     const e = normalizeEvent({ title: "Guess", date: "2026-01-01", confidence: "low" }, 0);
     expect(e!.uncertainFields).toContain("ai");
   });
+
+  it("keeps open-ended weekly rules from dateless timetables (until: null)", () => {
+    // The shape the model returns for a weekly timetable with no semester dates
+    const e = normalizeEvent(
+      {
+        title: "ARTIFICIAL INTELLIGENCE TECHNIQUES",
+        subjectCode: "BCS2313",
+        startTime: "16:00",
+        endTime: "17:50",
+        location: "BZ-03-076",
+        category: "class",
+        date: null,
+        recurrence: { freq: "weekly", byDay: [1], until: null },
+      },
+      0
+    );
+    expect(e).not.toBeNull();
+    expect(e!.recurrence).not.toBeNull();
+    expect(e!.recurrence!.freq).toBe("weekly");
+    expect(e!.recurrence!.byDay).toEqual([1]);
+    expect(e!.recurrence!.until).toBeNull();
+    expect(e!.uncertainFields).toContain("date");
+    expect(e!.uncertainFields).toContain("recurrenceUntil");
+  });
+
+  it("still drops recurrence with a malformed end date", () => {
+    const e = normalizeEvent(
+      { title: "X", date: "2026-03-16", recurrence: { freq: "weekly", byDay: [1], until: "not-a-date" } },
+      0
+    );
+    expect(e!.recurrence).toBeNull();
+  });
 });
 
 describe("extractJson", () => {

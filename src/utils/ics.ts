@@ -20,8 +20,8 @@ function icsStamp(date: string, time: string): string {
 const WEEKDAY_MAP = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
 function icsRecurrenceRule(e: CalendarEvent): string | null {
-  if (!e.recurrence || !e.date) return null;
   const r = e.recurrence;
+  if (!r || !e.date || !r.until) return null;
   const parts: string[] = [`FREQ=${r.freq.toUpperCase()}`];
   parts.push(`UNTIL=${r.until.replace(/-/g, "")}T235959Z`);
   if (r.freq === "weekly" && r.byDay?.length) {

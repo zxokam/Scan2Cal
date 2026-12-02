@@ -23,7 +23,7 @@ export function eventOccurrences(e: CalendarEvent): { date: string; startTime: s
     return e.date ? [{ date: e.date, startTime: "00:00", endTime: "23:59" }] : [];
   }
   const endTime = e.endTime ?? e.startTime;
-  if (e.recurrence && e.recurrence.until >= e.date) {
+  if (e.recurrence && e.recurrence.until && e.recurrence.until >= e.date) {
     return expandRecurrence(
       e.date,
       e.startTime,

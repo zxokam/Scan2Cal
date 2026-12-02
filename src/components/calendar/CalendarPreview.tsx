@@ -40,7 +40,7 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
         continue;
       }
       if (!e.date) continue;
-      if (e.recurrence && e.recurrence.until >= e.date) {
+      if (e.recurrence && e.recurrence.until && e.recurrence.until >= e.date) {
         const occs = eventOccurrences(e);
         for (const o of occs) {
           out.push({

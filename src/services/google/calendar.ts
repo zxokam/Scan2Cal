@@ -266,8 +266,8 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     payload.end = googleTime(end.date, end.time, timezone);
   }
 
-  if (e.recurrence && e.date) {
-    const r = e.recurrence;
+  const r = e.recurrence;
+  if (r && e.date && r.until) {
     const parts: string[] = [`FREQ=${r.freq.toUpperCase()}`, `UNTIL=${r.until.replace(/-/g, "")}T235959Z`];
     if (r.freq === "weekly" && r.byDay?.length) {
       parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);

@@ -18,8 +18,13 @@ export const runtime = "nodejs";
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const appUrl = getAppUrl();
-  const base = appUrl || url.origin;
+  // Prefer APP_URL; fall back to the public Host header — never the internal
+  // bind address (Railway runs the app on 0.0.0.0:8080, which browsers can't open).
+  const configuredAppUrl = getAppUrl();
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+  const hostIsInternal = host.includes("0.0.0.0") || host.includes("localhost:8080");
+  const proto = host.includes("localhost") || host.includes("0.0.0.0") ? "http" : "https";
+  const base = configuredAppUrl || (hostIsInternal ? url.origin.replace(/0\.0\.0\.0/, "localhost") : `${proto}://${host}`);
 
   const errorParam = url.searchParams.get("error");
   if (errorParam) {

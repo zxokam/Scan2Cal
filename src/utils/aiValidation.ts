@@ -50,9 +50,18 @@ function safeRecurrence(v: unknown): CalendarEvent["recurrence"] {
   const o = v as Record<string, unknown>;
   const freq = o.freq ?? o.frequency;
   if (freq !== "weekly" && freq !== "daily" && freq !== "monthly") return null;
-  const until = o.until ?? o.endDate;
-  if (!isValidDateStr(until)) return null;
-  if (until < "2000-01-01") return null;
+  // Weekly timetables often carry no semester dates, so the model returns
+  // until: null. Keep the rule — the review UI collects the end date before
+  // sync; a null until must never produce an indefinite recurrence.
+  const rawUntil = o.until ?? o.endDate;
+  let until: string | null;
+  if (rawUntil === null || rawUntil === undefined || rawUntil === "") {
+    until = null;
+  } else if (isValidDateStr(rawUntil) && rawUntil >= "2000-01-01") {
+    until = rawUntil;
+  } else {
+    return null; // malformed end date — drop the whole rule
+  }
   const excluded = Array.isArray(o.excludedDates)
     ? o.excludedDates.filter(isValidDateStr)
     : [];
@@ -121,6 +130,7 @@ export function normalizeEvent(raw: unknown, idx: number): CalendarEvent | null 
   // events; never trust client-provided recurrence blindly.
   const recurrence = safeRecurrence(o.recurrence);
   if (recurrence && !date) uncertain.push("recurrenceStart");
+  if (recurrence && !recurrence.until) uncertain.push("recurrenceUntil");
 
   // safeReminders handles both AI output and round-tripped review-UI events
   // (preserving the method field); re-validates every entry either way.
