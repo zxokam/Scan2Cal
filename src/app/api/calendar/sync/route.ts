@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   if (syncable.length === 0) {
     return NextResponse.json(
       {
-        error: "None of the selected events have a complete date. Please fill in missing dates first.",
+        error: "None of the selected events have a date, deadline or weekly day. Please fill in missing details first.",
         results: [],
       },
       { status: 422 }

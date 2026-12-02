@@ -9,7 +9,7 @@ import type {
   GoogleAccount,
 } from "@/types";
 import { getGoogleConfig } from "@/config";
-import { localDuplicateKey, googleDuplicateKey } from "@/utils/conflicts";
+import { localDuplicateKey, googleDuplicateKey, effectiveDate, effectiveUntil } from "@/utils/conflicts";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
@@ -248,27 +248,29 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     },
   };
 
-  if (e.deadline && !e.date) {
+  const anchor = effectiveDate(e);
+  if (e.deadline && !anchor) {
     const [d, t] = e.deadline.split("T");
     const start = t || "23:59";
     payload.start = googleTime(d, start, timezone);
     const end = endAfterDuration(d, start, 60);
     payload.end = googleTime(end.date, end.time, timezone);
-  } else if (e.date && !e.startTime) {
+  } else if (anchor && !e.startTime) {
     // All-day event: end is exclusive (+1 day)
-    payload.start = { date: e.date };
-    payload.end = { date: addDay(e.date) };
-  } else if (e.date) {
+    payload.start = { date: anchor };
+    payload.end = { date: addDay(anchor) };
+  } else if (anchor) {
     const start = e.startTime!;
     // end defaults to start + 1h; durations may cross midnight
-    const end = e.endTime ? endOnOrAfter(e.date, start, e.endTime) : endAfterDuration(e.date, start, 60);
-    payload.start = googleTime(e.date, start, timezone);
+    const end = e.endTime ? endOnOrAfter(anchor, start, e.endTime) : endAfterDuration(anchor, start, 60);
+    payload.start = googleTime(anchor, start, timezone);
     payload.end = googleTime(end.date, end.time, timezone);
   }
 
   const r = e.recurrence;
-  if (r && e.date && r.until) {
-    const parts: string[] = [`FREQ=${r.freq.toUpperCase()}`, `UNTIL=${r.until.replace(/-/g, "")}T235959Z`];
+  const until = effectiveUntil(e);
+  if (r && anchor && until) {
+    const parts: string[] = [`FREQ=${r.freq.toUpperCase()}`, `UNTIL=${until.replace(/-/g, "")}T235959Z`];
     if (r.freq === "weekly" && r.byDay?.length) {
       parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);
     }

@@ -1,5 +1,36 @@
 import type { CalendarEvent } from "@/types";
-import { expandRecurrence, timeToMinutes, parseDate } from "./datetime";
+import { expandRecurrence, timeToMinutes, parseDate, firstMatchingWeekday, defaultSemesterEnd } from "./datetime";
+
+// Occurrence expansion for dateless events anchors at "next matching weekday
+// from today"; freeze the anchor once so preview, conflicts, ICS and Google
+// sync all see the same window during a single review session.
+let anchorToday: string | null = null;
+function effectiveToday(): string {
+  if (!anchorToday) anchorToday = new Date().toISOString().slice(0, 10);
+  return anchorToday;
+}
+
+/**
+ * Effective anchor date for an event: its own date, or — for a weekly
+ * timetable session scanned without dates — the next matching weekday from
+ * today. Null when no anchor can be derived.
+ */
+export function effectiveDate(e: CalendarEvent): string | null {
+  if (e.date) return e.date;
+  if (e.recurrence?.byDay?.length) return firstMatchingWeekday(effectiveToday(), e.recurrence.byDay);
+  return null;
+}
+
+/**
+ * Effective "until" date for an event: its own, or — when the user left the
+ * semester end blank — a default 14-week semester from the anchor date.
+ */
+export function effectiveUntil(e: CalendarEvent): string | null {
+  if (e.recurrence?.until) return e.recurrence.until;
+  const anchor = effectiveDate(e);
+  if (anchor && e.recurrence) return defaultSemesterEnd(anchor);
+  return null;
+}
 
 /** True when two events would land on the same date with overlapping times. */
 export function hasTimeOverlap(
@@ -19,22 +50,24 @@ export function hasTimeOverlap(
  * Used for conflict detection and calendar preview.
  */
 export function eventOccurrences(e: CalendarEvent): { date: string; startTime: string; endTime: string }[] {
-  if (!e.date || !e.startTime) {
-    return e.date ? [{ date: e.date, startTime: "00:00", endTime: "23:59" }] : [];
+  const anchor = effectiveDate(e);
+  if (!anchor || !e.startTime) {
+    return anchor ? [{ date: anchor, startTime: "00:00", endTime: "23:59" }] : [];
   }
   const endTime = e.endTime ?? e.startTime;
-  if (e.recurrence && e.recurrence.until && e.recurrence.until >= e.date) {
+  const until = effectiveUntil(e);
+  if (e.recurrence && until && until >= anchor) {
     return expandRecurrence(
-      e.date,
+      anchor,
       e.startTime,
       endTime,
       e.recurrence.freq,
       e.recurrence.byDay,
-      e.recurrence.until,
+      until,
       e.recurrence.excludedDates
     );
   }
-  return [{ date: e.date, startTime: e.startTime, endTime }];
+  return [{ date: anchor, startTime: e.startTime, endTime }];
 }
 
 export interface ConflictPair {
@@ -47,7 +80,7 @@ export interface ConflictPair {
 
 /** Detect scheduling conflicts within the user's reviewed event list. */
 export function detectConflicts(events: CalendarEvent[]): ConflictPair[] {
-  const active = events.filter((e) => e.selected && e.date && !e.deadline);
+  const active = events.filter((e) => e.selected && effectiveDate(e) && !e.deadline);
   const occ: { id: string; date: string; start: number; end: number; time: string }[] = [];
   for (const e of active) {
     for (const o of eventOccurrences(e)) {
@@ -104,16 +137,20 @@ export function detectDuplicates(events: CalendarEvent[]): Set<string> {
   return dupIds;
 }
 
-/** Events missing required info before sync (date, time, or title). */
+/** Events missing required info before sync (time, or any anchor at all). */
 export function missingInfo(e: CalendarEvent): string[] {
   const missing: string[] = [];
-  if (!e.date && !e.deadline) missing.push("date");
-  if (e.date && !e.deadline && !e.startTime) missing.push("startTime");
+  const anchored = Boolean(e.date) || Boolean(e.deadline) || Boolean(e.recurrence?.byDay?.length);
+  if (!anchored) missing.push("date");
+  if (anchored && !e.deadline && !e.startTime) missing.push("startTime");
   return missing;
 }
 
 export function isSyncable(e: CalendarEvent): boolean {
-  return Boolean(e.selected) === true && (Boolean(e.date) || Boolean(e.deadline));
+  return (
+    Boolean(e.selected) === true &&
+    (Boolean(e.date) || Boolean(e.deadline) || Boolean(e.recurrence?.byDay?.length))
+  );
 }
 
 // ─── Google-side duplicate key (compares against events already in calendar) ─

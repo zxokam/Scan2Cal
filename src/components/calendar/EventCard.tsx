@@ -4,6 +4,7 @@ import { AlertTriangle, Copy, MapPin, Pencil, User } from "lucide-react";
 import type { CalendarEvent } from "@/types";
 import { EVENT_COLORS, CATEGORY_LABELS } from "@/types";
 import { formatDateTimeHuman, MS_WEEKDAYS } from "@/utils/datetime";
+import { effectiveDate } from "@/utils/conflicts";
 import { cn } from "@/utils/misc";
 
 interface EventCardProps {
@@ -17,10 +18,15 @@ interface EventCardProps {
 
 export function EventCard({ event: e, duplicate, conflict, onToggle, onEdit, onAddSimilar }: EventCardProps) {
   const missing: string[] = [];
-  if (!e.date && !e.deadline) missing.push("date");
-  if (e.date && !e.startTime && !e.deadline) missing.push("time");
+  const anchor = effectiveDate(e);
+  if (!anchor && !e.deadline) missing.push("date");
+  if (anchor && !e.startTime && !e.deadline) missing.push("time");
 
-  const uncertain = e.uncertainFields.filter((f) => !["ai"].includes(f));
+  // date / recurrenceUntil / recurrenceStart are auto-resolved for weekly
+  // timetable sessions (anchored to next matching day, 14-week default)
+  const uncertain = e.uncertainFields.filter(
+    (f) => !["ai", "date", "recurrenceUntil", "recurrenceStart"].includes(f)
+  );
 
   return (
     <li className={cn("card p-4 transition-opacity", !e.selected && "opacity-55")}>
@@ -46,29 +52,24 @@ export function EventCard({ event: e, duplicate, conflict, onToggle, onEdit, onA
           </div>
 
           <p className="text-sm text-surface-400 mt-1.5">
-            {e.deadline && !e.date
+            {e.deadline && !anchor
               ? `Due ${e.deadline.replace("T", " at ")}`
-              : e.date
-                ? formatDateTimeHuman(e.date, e.startTime, e.endTime)
+              : anchor
+                ? formatDateTimeHuman(anchor, e.startTime, e.endTime)
                 : "No date detected"}
-            {!e.date && e.recurrence?.byDay?.length ? (
+            {e.recurrence?.byDay?.length ? (
               <span className="text-accent">
                 {" "}· every {e.recurrence.byDay.map((d) => MS_WEEKDAYS[d]).join(", ")}
               </span>
             ) : null}
-            {!e.date && e.startTime ? (
-              <span>
-                {" "}{e.startTime}{e.endTime ? `–${e.endTime}` : ""}
-              </span>
-            ) : null}
-            {e.recurrence && e.date && e.recurrence.until && e.recurrence.until >= e.date && (
+            {e.recurrence?.until && anchor && e.recurrence.until >= anchor ? (
               <span className="text-accent">
                 {" "}· repeats {e.recurrence.freq} until {e.recurrence.until}
               </span>
-            )}
-            {e.recurrence && e.date && (!e.recurrence.until || e.recurrence.until < e.date) && (
+            ) : null}
+            {e.recurrence?.until && anchor && e.recurrence.until < anchor && (
               <span className="text-warn">
-                {" "}· repeat rule expired or missing end date — syncs as a single event
+                {" "}· repeat rule expired — syncs as a single event
               </span>
             )}
           </p>

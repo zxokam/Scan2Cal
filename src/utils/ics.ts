@@ -3,7 +3,7 @@
  * Asia/Kuala_Lumpur when used, otherwise floating times.
  */
 import type { CalendarEvent } from "@/types";
-import { eventOccurrences } from "./conflicts";
+import { eventOccurrences, effectiveDate, effectiveUntil } from "./conflicts";
 
 export function icsEscape(s: string): string {
   return s
@@ -21,9 +21,10 @@ const WEEKDAY_MAP = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
 function icsRecurrenceRule(e: CalendarEvent): string | null {
   const r = e.recurrence;
-  if (!r || !e.date || !r.until) return null;
+  const until = effectiveUntil(e);
+  if (!r || !effectiveDate(e) || !until) return null;
   const parts: string[] = [`FREQ=${r.freq.toUpperCase()}`];
-  parts.push(`UNTIL=${r.until.replace(/-/g, "")}T235959Z`);
+  parts.push(`UNTIL=${until.replace(/-/g, "")}T235959Z`);
   if (r.freq === "weekly" && r.byDay?.length) {
     parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);
   }
@@ -70,10 +71,13 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
     return lines;
   }
 
-  if (!e.date) return [];
+  const anchor = effectiveDate(e);
+  if (!anchor) return [];
 
   const allDay = !e.startTime;
-  const occs = e.recurrence ? eventOccurrences(e) : [{ date: e.date, startTime: e.startTime ?? "00:00", endTime: e.endTime ?? e.startTime ?? "00:00" }];
+  const occs = e.recurrence
+    ? eventOccurrences(e)
+    : [{ date: anchor, startTime: e.startTime ?? "00:00", endTime: e.endTime ?? e.startTime ?? "00:00" }];
 
   push("BEGIN:VEVENT");
   push(`UID:${e.id}@scan2cal`);

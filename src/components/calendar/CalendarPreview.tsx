@@ -39,8 +39,9 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
         });
         continue;
       }
-      if (!e.date) continue;
-      if (e.recurrence && e.recurrence.until && e.recurrence.until >= e.date) {
+      if (!e.date && !e.recurrence?.byDay?.length) continue;
+      const anchor = e.date;
+      if (e.recurrence) {
         const occs = eventOccurrences(e);
         for (const o of occs) {
           out.push({
@@ -51,11 +52,11 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
             extendedProps: { original: e },
           });
         }
-      } else {
+      } else if (anchor) {
         out.push({
           id: e.id,
           title: e.title,
-          date: `${e.date}T${e.startTime ?? "00:00"}:00`,
+          date: `${anchor}T${e.startTime ?? "00:00"}:00`,
           color,
           extendedProps: { original: e },
         });

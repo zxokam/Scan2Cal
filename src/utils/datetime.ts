@@ -57,6 +57,25 @@ export function buildDate(year: number, month: number, day: number): string | nu
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Anchor date for a dateless recurring event: the first matching weekday
+ * on/after `from` (typically today). Returns null when no weekday is given.
+ */
+export function firstMatchingWeekday(from: string, weekdays: number[] | undefined): string | null {
+  if (!weekdays?.length) return null;
+  let cursor = from;
+  for (let i = 0; i < 7; i++) {
+    if (weekdays.includes(weekdayNum(cursor))) return cursor;
+    cursor = addDays(cursor, 1);
+  }
+  return null; // unreachable with valid weekday numbers
+}
+
+/** Default semester length when the user leaves "repeats until" blank. */
+export function defaultSemesterEnd(from: string, weeks = 14): string {
+  return addDays(from, weeks * 7 - 1);
+}
+
 const MONTHS_EN = [
   "january", "february", "march", "april", "may", "june",
   "july", "august", "september", "october", "november", "december",

@@ -54,14 +54,32 @@ describe("buildIcs", () => {
     expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20260630T235959Z;BYDAY=MO,WE");
   });
 
-  it("never emits RRULE when the end date is missing (until: null)", () => {
+  it("blank end date defaults to a 14-week semester instead of dropping the RRULE", () => {
     const ics = buildIcs(
       [ev({ date: "2026-03-16", startTime: "08:00", endTime: "10:00", recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] } })],
       "Asia/Kuala_Lumpur"
     );
-    expect(ics).not.toContain("RRULE");
-    // Still exported as a single event
-    expect(ics).toContain("BEGIN:VEVENT");
+    expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20260621T235959Z;BYDAY=MO");
+  });
+
+  it("dateless weekly session anchors to the next matching weekday and emits RRULE", () => {
+    const ics = buildIcs(
+      [ev({ date: null, startTime: "08:00", endTime: "10:00", recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] } })],
+      "Asia/Kuala_Lumpur"
+    );
+    // The first occurrence must be a Monday (whatever date the anchor resolves to)
+    const m = /DTSTART;TZID=Asia\/Kuala_Lumpur:(\d{8})T080000/.exec(ics);
+    expect(m).not.toBeNull();
+    const [y, mo, d] = [m![1].slice(0, 4), m![1].slice(4, 6), m![1].slice(6, 8)];
+    expect(new Date(Date.UTC(+y, +mo - 1, +d)).getUTCDay()).toBe(1); // Monday
+    expect(ics).toContain("RRULE:FREQ=WEEKLY");
+    expect(ics).toContain("BYDAY=MO");
+    expect(ics).not.toContain("SUMMARY:Untitled");
+  });
+
+  it("non-recurring dateless event is skipped entirely", () => {
+    const ics = buildIcs([ev({ date: null, startTime: "08:00" })], "Asia/Kuala_Lumpur");
+    expect(ics).not.toContain("BEGIN:VEVENT");
   });
 
   it("emits EXDATE for excluded dates", () => {

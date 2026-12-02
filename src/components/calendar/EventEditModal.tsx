@@ -168,6 +168,9 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                   set({ date: isValidDateStr(e.target.value) ? e.target.value : null })
                 }
               />
+              <p className="text-[11px] text-surface-400 col-span-3 -mt-2">
+                Blank is fine for weekly classes — it starts from the next matching day.
+              </p>
             </div>
             <div>
               <label className="label" htmlFor="ev-start">Start</label>
@@ -368,9 +371,9 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                   }
                 />
                 {!draft.recurrence.until && (
-                  <p className="text-xs text-warn mt-1 flex items-center gap-1">
+                  <p className="text-xs text-surface-400 mt-1 flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
-                    An end date is required — indefinite events are never created.
+                    Leave blank and it defaults to 14 weeks (a typical semester).
                   </p>
                 )}
               </div>
