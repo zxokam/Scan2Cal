@@ -4,7 +4,7 @@
  */
 import type { CalendarEvent } from "@/types";
 import { eventOccurrences, effectiveDate, effectiveUntil } from "./conflicts";
-import { addDays, endAfterDuration, endOnOrAfter } from "./datetime";
+import { addDays, endAfterDuration, endOnOrAfter, eventDescription } from "./datetime";
 
 export function icsEscape(s: string): string {
   return s
@@ -110,11 +110,7 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
 
   push(`SUMMARY:${icsEscape(e.title)}`);
   if (e.location) push(`LOCATION:${icsEscape(e.location)}`);
-  const descParts = [
-    e.description,
-    e.subject ? `Subject: ${e.subject}${e.subjectCode ? ` (${e.subjectCode})` : ""}` : "",
-    e.organizer ? `Organiser: ${e.organizer}` : "",
-  ].filter(Boolean);
+  const descParts = eventDescription(e);
   if (descParts.length) push(`DESCRIPTION:${icsEscape(descParts.join("\n"))}`);
 
   for (const r of e.reminders) {

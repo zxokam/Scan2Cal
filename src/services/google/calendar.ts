@@ -10,7 +10,7 @@ import type {
 } from "@/types";
 import { getGoogleConfig } from "@/config";
 import { localDuplicateKey, googleDuplicateKey, effectiveDate, effectiveUntil } from "@/utils/conflicts";
-import { addDays, endAfterDuration, endOnOrAfter } from "@/utils/datetime";
+import { addDays, endAfterDuration, endOnOrAfter, eventDescription } from "@/utils/datetime";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
@@ -259,17 +259,10 @@ function googleTime(date: string, time: string, timezone: string) {
 }
 
 export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
-  const descriptionParts = [
-    e.description,
-    e.subject ? `Subject: ${e.subject}${e.subjectCode ? ` (${e.subjectCode})` : ""}` : "",
-    e.organizer ? `Organiser: ${e.organizer}` : "",
-    "Added by Scan2Cal",
-  ].filter(Boolean);
-
   const payload: Record<string, unknown> = {
     summary: e.title,
     location: e.location || undefined,
-    description: descriptionParts.join("\n"),
+    description: [...eventDescription(e), "Added by Scan2Cal"].join("\n"),
     colorId: googleColorId(e.colorId),
     reminders: {
       useDefault: false,

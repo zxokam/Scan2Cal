@@ -126,6 +126,20 @@ export function timeToMinutes(t: string): number {
   return h * 60 + m;
 }
 
+/** The text fields shared by Google payloads and ICS exports for one event. */
+export function eventDescription(e: {
+  description?: string;
+  subject?: string;
+  subjectCode?: string;
+  organizer?: string;
+}): string[] {
+  return [
+    e.description,
+    e.subject ? `Subject: ${e.subject}${e.subjectCode ? ` (${e.subjectCode})` : ""}` : "",
+    e.organizer ? `Organiser: ${e.organizer}` : "",
+  ].filter((s): s is string => Boolean(s));
+}
+
 export function minutesToTime(total: number): string {
   const h = Math.floor(total / 60) % 24;
   const m = total % 60;
