@@ -1,0 +1,149 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --s50: #ffffff;
+  --s100: #f7f8fa;
+  --s200: #ebedf0;
+  --s300: #d7dade;
+  --s400: #6b7280;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --on-accent: #ffffff;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warn: #d97706;
+}
+
+.dark {
+  --s50: #16181d;
+  --s100: #1c1f26;
+  --s200: #262a33;
+  --s300: #343946;
+  --s400: #9aa3b2;
+  --accent: #4f83f1;
+  --accent-strong: #6c96f4;
+  --accent-soft: #1e2a44;
+  --on-accent: #ffffff;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warn: #fbbf24;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-surface-50 text-slate-900 dark:text-slate-100 antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) body {
+    @apply bg-surface-100;
+  }
+}
+
+/* ── Custom scrollbar ─────────────────────────────────────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s300) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--s300);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--s400);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Reusable primitives ──────────────────────────────────────── */
+@layer components {
+  .card {
+    @apply rounded-2xl border border-surface-200 bg-surface-50 shadow-sm;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium
+      transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent
+      focus-visible:ring-offset-2 focus-visible:ring-offset-surface-50 disabled:opacity-50
+      disabled:pointer-events-none active:scale-[0.98];
+  }
+  .btn-primary {
+    @apply btn bg-accent text-on-accent hover:bg-accent-strong shadow-sm;
+  }
+  .btn-secondary {
+    @apply btn border border-surface-300 bg-surface-50 hover:bg-surface-100 text-slate-700 dark:text-slate-200;
+  }
+  .btn-ghost {
+    @apply btn hover:bg-surface-100 text-slate-600 dark:text-slate-300;
+  }
+  .input {
+    @apply w-full rounded-xl border border-surface-300 bg-surface-50 px-3.5 py-2.5 text-sm
+      placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-accent
+      transition-shadow;
+  }
+  .label {
+    @apply block text-xs font-medium text-surface-400 mb-1.5 uppercase tracking-wide;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+}
+
+/* ── Loading skeleton shimmer ─────────────────────────────────── */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--s200) 25%,
+    var(--s100) 50%,
+    var(--s200) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 0.75rem;
+}
+
+/* FullCalendar theme overrides */
+.fc {
+  --fc-border-color: var(--s200);
+  --fc-page-bg-color: transparent;
+  --fc-today-bg-color: var(--accent-soft);
+  font-size: 0.8rem;
+}
+.fc .fc-toolbar-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.fc .fc-button {
+  background: var(--s100);
+  border: 1px solid var(--s200);
+  color: inherit;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.6rem;
+}
+.fc .fc-button:hover {
+  background: var(--s200);
+}
+.fc .fc-button:disabled {
+  background: var(--s100);
+  color: var(--s300);
+}
+.fc-event {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font-size: 0.72rem;
+}
