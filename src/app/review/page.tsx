@@ -387,7 +387,10 @@ export default function ReviewPage() {
       <EventEditModal
         event={editing}
         onClose={() => setEditing(null)}
-        onSave={updateEvent}
+        onSave={(next) => {
+          updateEvent(next);
+          setEditing(null);
+        }}
         onDelete={deleteEvent}
       />
 

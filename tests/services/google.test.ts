@@ -290,7 +290,7 @@ describe("syncEvents (mocked)", () => {
     expect(results[0].message).toMatch(/colorId/);
   });
 
-  it("retries once without colorId when a colored event gets a 400 (old-client compat)", async () => {
+  it("retries once without colorId/reminders when an event gets a 400 (old-client compat)", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -315,6 +315,38 @@ describe("syncEvents (mocked)", () => {
     expect(calls).toEqual(["9", "<none>"]); // mapped id sent, then stripped on retry
     expect(results[0].status).toBe("success");
     expect(results[0].calendarLink).toBe("https://calendar.google.com/e/g1");
+  });
+
+  it("retries without reminders when a reminders-bearing event 400s", async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        if (String(url).includes("timeMin")) return jsonResponse(200, { items: [] });
+        const body = (init as RequestInit).body as string;
+        bodies.push(body);
+        if (JSON.parse(body).reminders) {
+          return jsonResponse(400, { error: { message: "Bad Request", errors: [] } });
+        }
+        return jsonResponse(200, { id: "g1", htmlLink: "https://calendar.google.com/e/g1" });
+      })
+    );
+
+    const results = await syncEvents(token, [ev({ id: "a", reminders: [{ minutes: 30, method: "notification" }] })], {
+      calendarId: "cal1",
+      timezone: "UTC",
+      checkDuplicates: false,
+      checkConflicts: false,
+    });
+    expect(bodies).toHaveLength(2);
+    expect(JSON.parse(bodies[0]).reminders).toBeDefined();
+    expect(JSON.parse(bodies[1]).reminders).toBeUndefined();
+    expect(results[0].status).toBe("success");
+  });
+
+  it("omits the reminders block entirely when the event has none", () => {
+    const p = toGoogleEventPayload(ev({ reminders: [] }), "UTC");
+    expect(p.reminders).toBeUndefined();
   });
 
   it("listCalendars returns items from the calendarList endpoint", async () => {

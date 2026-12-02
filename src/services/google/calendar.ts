@@ -264,13 +264,19 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     location: e.location || undefined,
     description: [...eventDescription(e), "Added by Scan2Cal"].join("\n"),
     colorId: googleColorId(e.colorId),
-    reminders: {
-      useDefault: false,
-      overrides: e.reminders.slice(0, 5).map((r) => ({
-        method: r.method,
-        minutes: r.minutes,
-      })),
-    },
+    // useDefault:false with explicit overrides is the shape Google 400s on
+    // for API-created events — let the calendar defaults apply instead.
+    ...(e.reminders.length > 0
+      ? {
+          reminders: {
+            useDefault: false,
+            overrides: e.reminders.slice(0, 5).map((r) => ({
+              method: r.method,
+              minutes: r.minutes,
+            })),
+          },
+        }
+      : {}),
   };
 
   const anchor = effectiveDate(e);
@@ -371,12 +377,13 @@ export async function syncEvents(
           { method: "POST", body: JSON.stringify(payload) }
         );
       } catch (err) {
-        // A 400 means Google rejected a field. Old clients still send color
-        // names, and any optional field can be the culprit — retry once with
-        // all optional presentation fields stripped rather than fail the event.
-        if (err instanceof GoogleApiError && err.status === 400 && payload.colorId) {
+        // A 400 means Google rejected a field. Old clients send color names;
+        // reminders overrides can also be rejected per-calendar — retry once
+        // with all optional presentation fields stripped rather than fail.
+        if (err instanceof GoogleApiError && err.status === 400) {
           const minimal = { ...payload } as Partial<typeof payload>;
           delete minimal.colorId;
+          delete minimal.reminders;
           created = await gcal<{ id: string; htmlLink: string }>(
             accessToken,
             `/calendars/${encodeURIComponent(options.calendarId)}/events`,
