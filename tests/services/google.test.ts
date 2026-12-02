@@ -290,6 +290,33 @@ describe("syncEvents (mocked)", () => {
     expect(results[0].message).toMatch(/colorId/);
   });
 
+  it("retries once without colorId when a colored event gets a 400 (old-client compat)", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        if (String(url).includes("timeMin")) return jsonResponse(200, { items: [] });
+        const body = JSON.parse((init as RequestInit).body as string) as { colorId?: string };
+        calls.push(body.colorId ?? "<none>");
+        if (body.colorId) {
+          // First attempt with an invalid color id → 400
+          return jsonResponse(400, { error: { message: "Bad Request" } });
+        }
+        return jsonResponse(200, { id: "g1", htmlLink: "https://calendar.google.com/e/g1" });
+      })
+    );
+
+    const results = await syncEvents(token, [ev({ id: "a", colorId: "peacock" })], {
+      calendarId: "cal1",
+      timezone: "UTC",
+      checkDuplicates: false,
+      checkConflicts: false,
+    });
+    expect(calls).toEqual(["9", "<none>"]); // mapped id sent, then stripped on retry
+    expect(results[0].status).toBe("success");
+    expect(results[0].calendarLink).toBe("https://calendar.google.com/e/g1");
+  });
+
   it("listCalendars returns items from the calendarList endpoint", async () => {
     vi.stubGlobal(
       "fetch",

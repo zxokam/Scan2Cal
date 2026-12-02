@@ -20,7 +20,9 @@ import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast, useSettings, useGoogleSession } from "@/hooks/providers";
 import { useScanWorkflow } from "@/hooks/useScanWorkflow";
+import { useSingleFlight } from "@/hooks/useSingleFlight";
 import { detectConflicts, detectDuplicates, isSyncable } from "@/utils/conflicts";
+import { summarizeSyncResults } from "@/utils/syncSummary";
 import { buildIcs } from "@/utils/ics";
 import { uid } from "@/utils/misc";
 import type { CalendarEvent, CalendarListEntry, SyncResultItem } from "@/types";
@@ -43,9 +45,12 @@ export default function ReviewPage() {
   const [showPreview, setShowPreview] = useState(false);
   const [calendars, setCalendars] = useState<CalendarListEntry[] | null>(null);
   const [calendarId, setCalendarId] = useState<string>(settings.defaultCalendarId ?? "");
-  const [syncing, setSyncing] = useState(false);
+  // One field drives every sync-related UI affordance (button label, spinner,
+  // modal). Loading is async-local: a run still in flight can't be "done".
+  const [syncPhase, setSyncPhase] = useState<"idle" | "loading">("idle");
   const [syncResults, setSyncResults] = useState<SyncResultItem[] | null>(null);
   const [syncWarnings, setSyncWarnings] = useState<string[]>([]);
+  const syncing = syncPhase === "loading";
 
   const selected = events.filter((e) => e.selected);
   const syncableCount = selected.filter(isSyncable).length;
@@ -113,7 +118,7 @@ export default function ReviewPage() {
     setEditing(blank);
   };
 
-  const runSync = async () => {
+  const doSync = async () => {
     if (!account) {
       window.location.href = connectUrl("/review");
       return;
@@ -122,17 +127,18 @@ export default function ReviewPage() {
       push({ title: "Pick a calendar", description: "Select which calendar to add events to.", variant: "warning" });
       return;
     }
-    if (syncableCount === 0) {
+    const toSync = selected;
+    if (toSync.filter(isSyncable).length === 0) {
       push({ title: "Nothing to sync", description: "Selected events need dates before syncing.", variant: "warning" });
       return;
     }
-    setSyncing(true);
+    setSyncPhase("loading");
     try {
       const res = await fetch("/api/calendar/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          events: selected,
+          events: toSync,
           calendarId,
           timezone: settings.timezone,
           checkDuplicates: true,
@@ -155,23 +161,45 @@ export default function ReviewPage() {
       }
       setSyncResults(data.results);
       setSyncWarnings([...(data.conflictWarnings ?? []), ...(data.dupWarnings ?? [])]);
-      const ok = data.results.filter((r) => r.status === "success").length;
-      if (ok > 0) {
+      // Deselect events that are now in Google — a retry syncs only what
+      // failed, so successes can never be duplicated.
+      const settled = new Set(
+        data.results
+          .filter((r) => r.status === "success" || r.status === "duplicate")
+          .map((r) => r.eventId)
+      );
+      if (settled.size > 0) {
+        updateEvents((prev) => prev.map((e) => (settled.has(e.id) ? { ...e, selected: false } : e)));
+      }
+      const { ok, failed } = summarizeSyncResults(data.results);
+      if (ok > 0 && failed === 0) {
         push({ title: `${ok} event${ok > 1 ? "s" : ""} added`, description: "Open Google Calendar to see them.", variant: "success" });
+      } else if (ok > 0) {
+        push({ title: `Partial sync: ${ok} added, ${failed} failed`, description: "Failed events stay selected for retry.", variant: "warning" });
       }
     } catch (err) {
       push({ title: "Sync failed", description: (err as Error).message, variant: "error" });
     } finally {
-      setSyncing(false);
+      setSyncPhase("idle");
     }
   };
 
-  const exportIcs = () => {
-    if (selected.length === 0) {
+  // Single-flight: double-taps and re-entrant calls never fire a second POST.
+  const { guarded: runSync } = useSingleFlight(doSync);
+
+  const summary = useMemo(() => summarizeSyncResults(syncResults), [syncResults]);
+  // Events still selected after a sync = failures + untouched: exactly what
+  // "Export remaining" and a retry should act on.
+  const remaining = selected;
+  const anyFailed = syncResults !== null && summary.failed > 0;
+
+  const exportIcs = (eventsToExport?: CalendarEvent[]) => {
+    const list = eventsToExport ?? selected;
+    if (list.length === 0) {
       push({ title: "Nothing to export", description: "Select at least one event.", variant: "warning" });
       return;
     }
-    const ics = buildIcs(selected, settings.timezone);
+    const ics = buildIcs(list, settings.timezone);
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -330,11 +358,22 @@ export default function ReviewPage() {
         )}
 
         <div className="flex flex-col sm:flex-row gap-2">
-          <Button className="flex-1" size="lg" onClick={() => void runSync()} loading={syncing} disabled={syncing}>
+          <Button
+            className="flex-1"
+            size="lg"
+            onClick={() => void runSync()}
+            loading={syncing}
+            disabled={syncing}
+            aria-label={account ? `Sync ${syncableCount} events to Google Calendar` : "Connect Google and sync"}
+          >
             <CalendarCheck className="w-5 h-5" aria-hidden />
-            {account ? `Sync ${syncableCount} event${syncableCount === 1 ? "" : "s"}` : "Connect & Sync"}
+            {account
+              ? anyFailed
+                ? `Retry ${remaining.length} event${remaining.length === 1 ? "" : "s"}`
+                : `Sync ${syncableCount} event${syncableCount === 1 ? "" : "s"}`
+              : "Connect & Sync"}
           </Button>
-          <Button variant="secondary" size="lg" onClick={exportIcs}>
+          <Button variant="secondary" size="lg" onClick={() => exportIcs()}>
             <Download className="w-5 h-5" aria-hidden />
             Export ICS
           </Button>
@@ -352,17 +391,26 @@ export default function ReviewPage() {
         onDelete={deleteEvent}
       />
 
-      {/* Sync results */}
+      {/* Sync results — stays open until the user dismisses it; a new sync
+          run replaces the results in place instead of closing/reopening. */}
       <Modal
         open={syncResults !== null}
         onClose={() => setSyncResults(null)}
         title="Sync results"
         footer={
           <>
-            <Button variant="secondary" onClick={exportIcs}>
-              <Download className="w-4 h-4" aria-hidden />
-              Export remaining
-            </Button>
+            {anyFailed && remaining.length > 0 && (
+              <Button variant="secondary" onClick={() => void runSync()}>
+                <CalendarCheck className="w-4 h-4" aria-hidden />
+                Retry failed
+              </Button>
+            )}
+            {remaining.length > 0 && (
+              <Button variant="secondary" onClick={() => exportIcs(remaining)}>
+                <Download className="w-4 h-4" aria-hidden />
+                Export remaining
+              </Button>
+            )}
             <Button onClick={openGoogleCalendar}>
               <ExternalLink className="w-4 h-4" aria-hidden />
               Open Google Calendar
@@ -370,6 +418,13 @@ export default function ReviewPage() {
           </>
         }
       >
+        {syncResults !== null && (
+          <p className="text-sm mb-3">
+            {summary.ok} added{summary.duplicates > 0 ? `, ${summary.duplicates} already in calendar` : ""}
+            {summary.failed > 0 ? `, ${summary.failed} failed` : ""}.
+            {summary.failed > 0 && " Failed events stay selected — retry or export them below."}
+          </p>
+        )}
         {syncWarnings.length > 0 && (
           <ul className="space-y-1.5 mb-4">
             {syncWarnings.map((w, i) => (

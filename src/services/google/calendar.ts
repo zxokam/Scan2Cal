@@ -370,11 +370,29 @@ export async function syncEvents(
       }
 
       const payload = toGoogleEventPayload(e, options.timezone);
-      const created = await gcal<{ id: string; htmlLink: string }>(
-        accessToken,
-        `/calendars/${encodeURIComponent(options.calendarId)}/events`,
-        { method: "POST", body: JSON.stringify(payload) }
-      );
+      let created: { id: string; htmlLink: string };
+      try {
+        created = await gcal<{ id: string; htmlLink: string }>(
+          accessToken,
+          `/calendars/${encodeURIComponent(options.calendarId)}/events`,
+          { method: "POST", body: JSON.stringify(payload) }
+        );
+      } catch (err) {
+        // A 400 means Google rejected a field. Old clients still send color
+        // names, and any optional field can be the culprit — retry once with
+        // all optional presentation fields stripped rather than fail the event.
+        if (err instanceof GoogleApiError && err.status === 400 && payload.colorId) {
+          const minimal = { ...payload } as Partial<typeof payload>;
+          delete minimal.colorId;
+          created = await gcal<{ id: string; htmlLink: string }>(
+            accessToken,
+            `/calendars/${encodeURIComponent(options.calendarId)}/events`,
+            { method: "POST", body: JSON.stringify(minimal) }
+          );
+        } else {
+          throw err;
+        }
+      }
       results.push({
         eventId: e.id,
         title: e.title,
