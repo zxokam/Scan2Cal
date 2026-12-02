@@ -274,12 +274,12 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     if (r.freq === "weekly" && r.byDay?.length) {
       parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);
     }
-    if (r.excludedDates.length) {
-      const exdates = r.excludedDates.map((d) => `${d.replace(/-/g, "")}T000000Z`);
-      payload.recurrence = [parts.join(";"), `EXDATE;VALUE=DATE:${r.excludedDates.map((d) => d.replace(/-/g, "")).join(",")}`];
-    } else {
-      payload.recurrence = [parts.join(";")];
-    }
+  if (r.excludedDates.length) {
+    const exdates = r.excludedDates.map((d) => `${d.replace(/-/g, "")}T000000Z`);
+    payload.recurrence = [`RRULE:${parts.join(";")}`, `EXDATE;VALUE=DATE:${r.excludedDates.map((d) => d.replace(/-/g, "")).join(",")}`];
+  } else {
+    payload.recurrence = [`RRULE:${parts.join(";")}`];
+  }
   }
   return payload;
 }

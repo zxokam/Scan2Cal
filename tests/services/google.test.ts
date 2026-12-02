@@ -108,12 +108,27 @@ describe("toGoogleEventPayload", () => {
     expect(p.start).toEqual({ dateTime: "2026-03-20T23:59:00", timeZone: "Asia/Kuala_Lumpur" });
   });
 
-  it("formats weekly RRULE with UNTIL and byDay", () => {
+  it("formats weekly RRULE with UNTIL and byDay (full RRULE: property line, as Google requires)", () => {
     const p = toGoogleEventPayload(
       ev({ recurrence: { freq: "weekly", byDay: [1, 3], until: "2026-06-30", excludedDates: [] } }),
       "UTC"
     );
-    expect(p.recurrence).toEqual(["FREQ=WEEKLY;UNTIL=20260630T235959Z;BYDAY=MO,WE"]);
+    expect(p.recurrence).toEqual(["RRULE:FREQ=WEEKLY;UNTIL=20260630T235959Z;BYDAY=MO,WE"]);
+  });
+
+  it("dateless weekly session anchors and emits a full RRULE line", () => {
+    const p = toGoogleEventPayload(
+      ev({
+        date: null,
+        startTime: "07:00",
+        endTime: "08:50",
+        recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] },
+      }),
+      "Asia/Kuala_Lumpur"
+    );
+    const [rrule] = p.recurrence as string[];
+    expect(rrule).toMatch(/^RRULE:FREQ=WEEKLY;UNTIL=\d{8}T235959Z;BYDAY=MO$/);
+    expect((p.start as { dateTime?: string }).dateTime).toMatch(/^\d{4}-\d{2}-\d{2}T07:00:00$/);
   });
 
   it("never produces an RRULE without UNTIL", () => {

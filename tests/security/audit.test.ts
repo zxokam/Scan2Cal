@@ -406,7 +406,7 @@ describe("SEC-7: sync route re-validates client events", () => {
     const payload = toGoogleEventPayload(e!, "Asia/Kuala_Lumpur");
     const rr = JSON.stringify(payload.recurrence ?? []);
     expect(rr).not.toMatch(/INJECT/); // byDay filtered to 0-6 ints by parseWeekdayList
-    expect(rr).toBe('["FREQ=WEEKLY;UNTIL=20260703T235959Z;BYDAY=MO"]'); // only sanitized tokens reach RRULE
+    expect(rr).toBe('["RRULE:FREQ=WEEKLY;UNTIL=20260703T235959Z;BYDAY=MO"]'); // only sanitized tokens reach RRULE
   });
 
   it("PASSES: calendarId regex blocks path/URL traversal to other calendars (API-level anyway)", async () => {
