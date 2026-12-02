@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { CalendarEvent } from "@/types";
+import { EVENT_COLORS } from "@/types";
 
 // MOCKED Google API tests — verify payload formatting and sync logic,
 // not real Google connectivity.
@@ -162,6 +163,23 @@ describe("toGoogleEventPayload", () => {
     expect(overrides).toHaveLength(5);
     expect(p.reminders).toMatchObject({ useDefault: false });
   });
+
+  it("maps color names to Google numeric colorIds", () => {
+    const p = toGoogleEventPayload(ev({ colorId: "tomato" }), "UTC");
+    expect(p.colorId).toBe("11");
+  });
+
+  it("maps every EVENT_COLORS key to a valid Google id 1–11", () => {
+    for (const name of Object.keys(EVENT_COLORS)) {
+      const p = toGoogleEventPayload(ev({ colorId: name }), "UTC");
+      expect(p.colorId, `color ${name}`).toMatch(/^([1-9]|10|11)$/);
+    }
+  });
+
+  it("omits colorId when the event has no color", () => {
+    const p = toGoogleEventPayload(ev({ colorId: undefined }), "UTC");
+    expect(p.colorId).toBeUndefined();
+  });
 });
 
 describe("syncEvents (mocked)", () => {
@@ -237,6 +255,39 @@ describe("syncEvents (mocked)", () => {
     });
     expect(results.every((r) => r.status === "error")).toBe(true);
     expect(results[0].message).toMatch(/forbidden/);
+  });
+
+  it("includes Google's field-level error details on a 400", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL) => {
+        if (String(url).includes("timeMin")) return jsonResponse(200, { items: [] });
+        return jsonResponse(400, {
+          error: {
+            message: "Bad Request",
+            errors: [
+              {
+                domain: "global",
+                reason: "invalid",
+                message: "Invalid value for colorId",
+                location: "colorId",
+                locationType: "other",
+              },
+            ],
+          },
+        });
+      })
+    );
+
+    const results = await syncEvents(token, [ev({ id: "a" })], {
+      calendarId: "cal1",
+      timezone: "UTC",
+      checkDuplicates: false,
+      checkConflicts: false,
+    });
+    expect(results[0].status).toBe("error");
+    expect(results[0].message).toMatch(/Bad Request/);
+    expect(results[0].message).toMatch(/colorId/);
   });
 
   it("listCalendars returns items from the calendarList endpoint", async () => {

@@ -149,8 +149,18 @@ export async function fetchUserInfo(accessToken: string): Promise<GoogleAccount>
 
 async function safeErrorMessage(res: Response): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: { message?: string } };
-    return body?.error?.message ?? "";
+    const body = (await res.json()) as {
+      error?: { message?: string; errors?: { message?: string; reason?: string; location?: string }[] };
+    };
+    const message = body?.error?.message ?? "";
+    // Google's error.errors array names the exact offending field/reason —
+    // far more useful than the bare "Bad Request" top-level message.
+    const details = (body?.error?.errors ?? [])
+      .map((e) => [e.reason, e.location, e.message].filter(Boolean).join(": "))
+      .filter((s, i, arr) => s && arr.indexOf(s) === i)
+      .join("; ");
+    if (details && details !== message) return `${message} (${details})`.trim();
+    return message;
   } catch {
     return "";
   }
@@ -223,6 +233,27 @@ export async function listUpcomingEvents(
 
 const WEEKDAY_MAP = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
+// Scan2Cal stores colors by name (EVENT_COLORS keys); Google's API only
+// accepts its own numeric palette ids "1"–"11". The hex palette in
+// types/index.ts is Google's, so this mapping is 1:1 in appearance.
+const GOOGLE_COLOR_IDS: Record<string, string> = {
+  tomato: "11",
+  flamingo: "4",
+  tangerine: "6",
+  banana: "5",
+  sage: "2",
+  basil: "10",
+  peacock: "9",
+  blueberry: "1",
+  lavender: "7",
+  grape: "8",
+  graphite: "8",
+};
+
+function googleColorId(colorId: string | undefined): string | undefined {
+  return colorId ? GOOGLE_COLOR_IDS[colorId] : undefined;
+}
+
 function googleTime(date: string, time: string, timezone: string) {
   return { dateTime: `${date}T${time}:00`, timeZone: timezone };
 }
@@ -239,7 +270,7 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     summary: e.title,
     location: e.location || undefined,
     description: descriptionParts.join("\n"),
-    colorId: e.colorId,
+    colorId: googleColorId(e.colorId),
     reminders: {
       useDefault: false,
       overrides: e.reminders.slice(0, 5).map((r) => ({
