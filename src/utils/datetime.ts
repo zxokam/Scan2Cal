@@ -17,10 +17,6 @@ export function isValidTimeStr(t: unknown): t is string {
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 }
 
-export function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 /** Parse "YYYY-MM-DD" into a UTC-anchored Date (no TZ shifting). */
 export function parseDate(d: string): Date {
   const [y, m, day] = d.split("-").map(Number);
@@ -38,15 +34,13 @@ export function weekdayNum(d: string): number {
 }
 
 /**
- * Malaysian date text often omits the year ("15/3", "15 Mac").
- * Anchor an ambiguous year to `contextYear` (e.g. semester year) when provided,
- * otherwise the current year — but only when the day+month fully resolved.
+ * Malaysian date text often omits the year ("15/3", "15 Mac"). Fall back to
+ * the current year when the model returned none.
  */
-export function resolveYear(possibleYear: unknown, contextYear?: number): number | undefined {
+export function resolveYear(possibleYear: unknown): number | undefined {
   if (typeof possibleYear === "number" && possibleYear >= 2000 && possibleYear <= 2099) {
     return possibleYear;
   }
-  if (contextYear && contextYear >= 2000 && contextYear <= 2099) return contextYear;
   return new Date().getFullYear();
 }
 
@@ -89,16 +83,6 @@ const WEEKDAY_LOOKUP: Record<string, number> = {
   ahad: 0, isnin: 1, selasa: 2, rabu: 3, khamis: 4, jumaat: 5, sabtu: 6,
   sel: 2, kha: 4, jum: 5, sab: 6,
 };
-
-export function lookupMonth(name: unknown): number | undefined {
-  if (typeof name !== "string") return undefined;
-  const n = name.trim().toLowerCase();
-  const i = MONTHS_EN.findIndex((m) => m.startsWith(n) && n.length >= 3);
-  if (i >= 0) return i + 1;
-  const j = MONTHS_MS.findIndex((m) => m.startsWith(n) && n.length >= 3);
-  if (j >= 0) return j + 1;
-  return undefined;
-}
 
 export function lookupWeekday(name: unknown): number | undefined {
   if (typeof name !== "string") return undefined;
@@ -150,6 +134,20 @@ export function minutesToTime(total: number): string {
 
 export function addMinutes(t: string, minutes: number): string {
   return minutesToTime(timeToMinutes(t) + minutes);
+}
+
+/** End = start + durationMinutes, rolling into the next day when needed. */
+export function endAfterDuration(date: string, time: string, durationMinutes: number): { date: string; time: string } {
+  const total = timeToMinutes(time) + durationMinutes;
+  const days = Math.floor(total / 1440);
+  const rem = total % 1440;
+  return { date: days > 0 ? addDays(date, days) : date, time: minutesToTime(rem) };
+}
+
+/** Same-day endTime, or next day when endTime is on/before start (crosses midnight). */
+export function endOnOrAfter(date: string, startTime: string, endTime: string): { date: string; time: string } {
+  if (timeToMinutes(endTime) > timeToMinutes(startTime)) return { date, time: endTime };
+  return { date: addDays(date, 1), time: endTime };
 }
 
 export function isValidWeekdayNum(n: unknown): n is 0 | 1 | 2 | 3 | 4 | 5 | 6 {
@@ -232,23 +230,6 @@ export function expandRecurrence(
     }
   }
   return out;
-}
-
-// ─── Google/ICS datetime formatting (timezone-aware) ────────────────────────
-
-/** Combine date + time into a Google Calendar API dateTime with TZ prefix. */
-export function googleDateTime(date: string, time: string, timezone: string): string {
-  return `${date}T${time}:00`;
-}
-
-/** Google's events.list timeMin/timeMax bounds. */
-export function googleTimeMin(date: string, timezone: string): string {
-  return `${date}T00:00:00`;
-}
-
-/** Google event end = start + duration; all-day events use date only. */
-export function allDayEnd(date: string): string {
-  return addDays(date, 1);
 }
 
 export function formatDateTimeHuman(date: string, time: string | null, endTime?: string | null): string {

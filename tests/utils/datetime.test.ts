@@ -5,7 +5,6 @@ import {
   isValidTimeStr,
   addDays,
   weekdayNum,
-  lookupMonth,
   lookupWeekday,
   parseWeekdayList,
   expandRecurrence,
@@ -76,20 +75,7 @@ describe("date helpers", () => {
   });
 });
 
-describe("month and weekday lookup (en + ms)", () => {
-  it("matches English months", () => {
-    expect(lookupMonth("March")).toBe(3);
-    expect(lookupMonth("SEPTEMBER")).toBe(9);
-    expect(lookupMonth("Jan")).toBe(1); // 3-char abbreviations match
-    expect(lookupMonth("Ja")).toBeUndefined(); // too short
-  });
-
-  it("matches Bahasa Melayu months", () => {
-    expect(lookupMonth("Mac")).toBe(3);
-    expect(lookupMonth("OGOS")).toBe(8);
-    expect(lookupMonth("Januari")).toBe(1);
-  });
-
+describe("weekday lookup (en + ms)", () => {
   it("matches weekdays in both languages", () => {
     expect(lookupWeekday("Monday")).toBe(1);
     expect(lookupWeekday("isnin")).toBe(1);

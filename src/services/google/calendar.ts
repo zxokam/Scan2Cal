@@ -10,6 +10,7 @@ import type {
 } from "@/types";
 import { getGoogleConfig } from "@/config";
 import { localDuplicateKey, googleDuplicateKey, effectiveDate, effectiveUntil } from "@/utils/conflicts";
+import { addDays, endAfterDuration, endOnOrAfter } from "@/utils/datetime";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
@@ -201,8 +202,8 @@ export async function listUpcomingEvents(
 ): Promise<GoogleEventLite[]> {
   // fromIso/toIso are user-local wall dates; widen by a day each side so
   // UTC-offset events on the boundary days fall inside the window.
-  const from = addDayN(fromIso, -1);
-  const to = addDayN(toIso, 1);
+  const from = addDays(fromIso, -1);
+  const to = addDays(toIso, 1);
   const params = new URLSearchParams({
     timeMin: `${from}T00:00:00Z`,
     timeMax: `${to}T23:59:59Z`,
@@ -258,7 +259,7 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
   } else if (anchor && !e.startTime) {
     // All-day event: end is exclusive (+1 day)
     payload.start = { date: anchor };
-    payload.end = { date: addDay(anchor) };
+    payload.end = { date: addDays(anchor, 1) };
   } else if (anchor) {
     const start = e.startTime!;
     // end defaults to start + 1h; durations may cross midnight
@@ -274,47 +275,16 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
     if (r.freq === "weekly" && r.byDay?.length) {
       parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);
     }
-  if (r.excludedDates.length) {
-    const exdates = r.excludedDates.map((d) => `${d.replace(/-/g, "")}T000000Z`);
-    payload.recurrence = [`RRULE:${parts.join(";")}`, `EXDATE;VALUE=DATE:${r.excludedDates.map((d) => d.replace(/-/g, "")).join(",")}`];
-  } else {
-    payload.recurrence = [`RRULE:${parts.join(";")}`];
-  }
+    if (r.excludedDates.length) {
+      payload.recurrence = [
+        `RRULE:${parts.join(";")}`,
+        `EXDATE;VALUE=DATE:${r.excludedDates.map((d) => d.replace(/-/g, "")).join(",")}`,
+      ];
+    } else {
+      payload.recurrence = [`RRULE:${parts.join(";")}`];
+    }
   }
   return payload;
-}
-
-function addDay(d: string): string {
-  const dt = new Date(Date.parse(d));
-  dt.setUTCDate(dt.getUTCDate() + 1);
-  return dt.toISOString().slice(0, 10);
-}
-
-/** End = start + durationMinutes, rolling into the next day when needed. */
-function endAfterDuration(date: string, time: string, durationMinutes: number): { date: string; time: string } {
-  const [h, m] = time.split(":").map(Number);
-  const total = h * 60 + m + durationMinutes;
-  const days = Math.floor(total / 1440);
-  const rem = total % 1440;
-  const endDate = days > 0 ? addDayN(date, days) : date;
-  return { date: endDate, time: `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}` };
-}
-
-/** Same-day endTime, or rolls to next day when endTime is on/before start. */
-function endOnOrAfter(date: string, startTime: string, endTime: string): { date: string; time: string } {
-  const toMin = (t: string) => {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  if (toMin(endTime) > toMin(startTime)) return { date, time: endTime };
-  // endTime on/before start = crosses midnight (e.g. 23:00 → 00:30)
-  return { date: addDayN(date, 1), time: endTime };
-}
-
-function addDayN(d: string, n: number): string {
-  const dt = new Date(Date.parse(d));
-  dt.setUTCDate(dt.getUTCDate() + n);
-  return dt.toISOString().slice(0, 10);
 }
 
 // ─── Sync ────────────────────────────────────────────────────────────────────

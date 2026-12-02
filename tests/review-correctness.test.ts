@@ -54,8 +54,6 @@ describe("F1: duplicate keys never match (timed events)", () => {
       summary: "Class",
       start: { dateTime: "2026-03-15T09:00:00+08:00" },
     });
-    console.log("localKey :", JSON.stringify(localKey));
-    console.log("googleKey:", JSON.stringify(googleKey));
     // Expected (correct): the exact-equality arm of syncEvents should fire.
     expect(localKey).toBe(googleKey);
   });
@@ -64,15 +62,14 @@ describe("F1: duplicate keys never match (timed events)", () => {
     const local = mkEvent({ title: "Holiday", date: "2026-03-15", startTime: null });
     const localKey = localDuplicateKey(local);
     const googleKey = googleDuplicateKey({ summary: "Holiday", start: { date: "2026-03-15" } });
-    console.log("allday localKey :", JSON.stringify(localKey));
-    console.log("allday googleKey:", JSON.stringify(googleKey));
     expect(localKey).toBe(googleKey);
   });
 
-  it("deadline events skip the duplicate check entirely (e.date null)", () => {
-    // syncEvents line: if (options.checkDuplicates && e.date) — deadline-only
-    // events never get checked. Verify with a live syncEvents run below.
-    expect(true).toBe(true);
+  it("deadline events still enter the duplicate check (deadline key derives date+time)", () => {
+    const local = mkEvent({ title: "Essay", date: null, deadline: "2026-04-01T17:00" });
+    const localKey = localDuplicateKey(local);
+    const googleKey = googleDuplicateKey({ summary: "Essay", start: { dateTime: "2026-04-01T17:00:00+08:00" } });
+    expect(localKey).toBe(googleKey);
   });
 });
 
@@ -116,8 +113,6 @@ describe("F2: syncEvents with mocked Google API", () => {
       checkDuplicates: true,
       checkConflicts: false,
     });
-    console.log("results:", JSON.stringify(results));
-    console.log("POST count:", posts);
     vi.unstubAllGlobals();
     // Correct behavior: status "duplicate" and no POST.
     expect(results[0].status).toBe("duplicate");
@@ -156,7 +151,6 @@ describe("F2: syncEvents with mocked Google API", () => {
       { calendarId: "cal", timezone: "Asia/Kuala_Lumpur", checkDuplicates: true, checkConflicts: false }
     );
     vi.unstubAllGlobals();
-    console.log("diff-time results:", JSON.stringify(results), "POSTs:", posts);
     // Correct: an 18:00 event is not a duplicate of a 09:00 event.
     expect(results[0].status).not.toBe("duplicate");
     expect(posts).toBe(1);
@@ -193,7 +187,6 @@ describe("F2: syncEvents with mocked Google API", () => {
       { calendarId: "cal", timezone: "Asia/Kuala_Lumpur", checkDuplicates: true, checkConflicts: false }
     );
     vi.unstubAllGlobals();
-    console.log("deadline results:", JSON.stringify(results), "POSTs:", posts);
     // Correct: exact same event already in calendar → duplicate, no POST.
     expect(results[0].status).toBe("duplicate");
     expect(posts).toBe(0);
@@ -233,7 +226,6 @@ describe("F2: syncEvents with mocked Google API", () => {
       { calendarId: "cal", timezone: "Asia/Kuala_Lumpur", checkDuplicates: true, checkConflicts: false }
     );
     vi.unstubAllGlobals();
-    console.log("allday results:", JSON.stringify(results));
     // Correct behavior: an 18:00 timed event is NOT a duplicate of an all-day event
     expect(results[0].status).not.toBe("duplicate");
   });
@@ -252,7 +244,6 @@ describe("F3: timeMin T00:00:00Z with KL-local dates", () => {
     // missed from the dedup scan.
     const timeMax = "2026-03-20T23:59:59Z"; // toIso=2026-03-20 (KL date)
     const klEventOnLastDayEvening = "2026-03-20T13:00:00Z"; // 21:00 KL on 3/20
-    console.log("last-day evening event included in window:", klEventOnLastDayEvening <= timeMax);
     // Correct: window must cover the whole last KL day (through 2026-03-21T15:59Z)
     expect(klEventOnLastDayEvening <= timeMax).toBe(true);
   });
@@ -267,7 +258,6 @@ describe("F4: ICS 75-octet line folding", () => {
       "Asia/Kuala_Lumpur"
     );
     const longLines = ics.split("\r\n").filter((l) => l.length > 75);
-    console.log("lines over 75 octets:", longLines.map((l) => l.length));
     expect(longLines.length).toBe(0);
   });
 });
@@ -279,9 +269,6 @@ describe("F5: deadline duration inconsistency ICS vs Google", () => {
     const ics = buildIcs([mkEvent({ date: null, deadline: "2026-03-15T23:59" })], "Asia/Kuala_Lumpur");
     const duration = ics.split("\r\n").find((l) => l.startsWith("DURATION"));
     const payload = toGoogleEventPayload(mkEvent({ date: null, deadline: "2026-03-15T23:59" }), "Asia/Kuala_Lumpur");
-    console.log("ICS DURATION:", duration);
-    console.log("Google start:", JSON.stringify(payload.start));
-    console.log("Google end  :", JSON.stringify(payload.end));
     // Correct: 1h duration in both paths, and the end must roll to the NEXT
     // day (23:59 + 1h = 00:59 next day), not wrap back to the same date.
     const dtEnd = ics.split("\r\n").find((l) => l.startsWith("DTEND"));
@@ -302,9 +289,7 @@ describe("F6: ICS EXDATE emitted inside RRULE and without TZID/UTC form", () => 
       "Asia/Kuala_Lumpur"
     );
     const rrule = ics.split("\r\n").find((l) => l.startsWith("RRULE"));
-    console.log("RRULE line:", rrule);
     const ownExdate = ics.split("\r\n").find((l) => l.startsWith("EXDATE"));
-    console.log("standalone EXDATE property:", ownExdate);
     // Correct: EXDATE must be its own property; RRULE must not contain EXDATE=.
     expect(rrule?.includes("EXDATE=")).toBe(false);
     expect(ownExdate).toBeDefined();
@@ -318,7 +303,6 @@ describe("F6: ICS EXDATE emitted inside RRULE and without TZID/UTC form", () => 
       }),
       "Asia/Kuala_Lumpur"
     );
-    console.log("payload.recurrence:", JSON.stringify(p.recurrence));
     // Correct: array entries must each be a valid RRULE or EXDATE line;
     // the first entry must not contain "EXDATE=" inside the RRULE.
     expect((p.recurrence as string[])[0].includes("EXDATE=")).toBe(false);
@@ -352,9 +336,6 @@ describe("F7: normalizeEvent round-trip drops/overrides fields", () => {
     const out = normalizeEvent(clientEvent, 0);
     expect(out).not.toBeNull();
     if (!out) return;
-    console.log("id      :", out.id, "(was:", clientEvent.id + ")");
-    console.log("selected:", out.selected, "(was:", clientEvent.selected + ")");
-    console.log("reminders:", JSON.stringify(out.reminders));
     // These are the three dropped/changed fields. Each failing line = finding.
     expect(out.id).toBe(clientEvent.id);
     expect(out.selected).toBe(clientEvent.selected);
@@ -376,13 +357,11 @@ describe("F7: normalizeEvent round-trip drops/overrides fields", () => {
 describe("F8: extractJson coverage", () => {
   it("object with leading and trailing prose fails to parse", () => {
     const out = extractJson('Sure! {"events":[]} hope that helps');
-    console.log("object with prose →", out);
     expect(out).not.toBeNull();
   });
 
   it("array with leading and trailing prose fails to parse", () => {
     const out = extractJson('Here: [{"title":"a"}] hope that helps');
-    console.log("array with prose →", out);
     expect(out).not.toBeNull();
   });
 
@@ -440,7 +419,6 @@ describe("F9: useScanWorkflow sessionStorage", () => {
     hook.act(() => {
       hook.current.setDocs([{ id: "d1", name: "x", mimeType: "image/png", sizeBytes: 1, dataUrl: "data:" }]);
     });
-    console.log("s2c_scan_docs after setDocs:", sessionStorage.getItem("s2c_scan_docs"));
     // Docs are documented as not persisted — verify the DOCS key is absent
     // (i.e., the design intent holds: docs vanish on reload).
     expect(sessionStorage.getItem("s2c_scan_docs")).toBeNull();
@@ -458,7 +436,6 @@ describe("F9: useScanWorkflow sessionStorage", () => {
       hook.current.updateEvents((prev) => prev.map((e) => ({ ...e, selected: false })));
     });
     const stored = sessionStorage.getItem("s2c_events");
-    console.log("stored after updateEvents:", stored);
     expect(stored).toContain('"selected":false');
     hook.unmount();
   });
@@ -471,7 +448,6 @@ describe("F9: useScanWorkflow sessionStorage", () => {
     sessionStorage.setItem("s2c_events", JSON.stringify([mkEvent({ id: "restored-1" })]));
     const hook = renderHookLocal();
     await act(async () => {});
-    console.log("events after hydrate:", JSON.stringify(hook.current.events.map((e) => e.id)));
     expect(hook.current.events.map((e) => e.id)).toEqual(["restored-1"]);
     hook.unmount();
   });
@@ -480,10 +456,8 @@ describe("F9: useScanWorkflow sessionStorage", () => {
 // ─── F10: resolveYear anchors to current year always (future-date wrap) ─────
 
 describe("F10: resolveYear", () => {
-  it("no year, no context → current year (2026): a '15/12' scanned in 2026 dec means 2026-12-15, past date", () => {
-    const y = resolveYear(undefined);
-    console.log("resolveYear(undefined) =", y);
-    expect(y).toBe(2026);
+  it("no year given → current year: a '15/12' scanned in Dec 2026 means 2026-12-15", () => {
+    expect(resolveYear(undefined)).toBe(new Date().getFullYear());
   });
 });
 
@@ -531,7 +505,6 @@ describe("F12: detectConflicts", () => {
     });
     const b = mkEvent({ id: "b", date: "2026-03-10", startTime: "09:30", endTime: "10:30" });
     const conflicts = detectConflicts([a, b]);
-    console.log("conflicts:", JSON.stringify(conflicts));
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0].date).toBe("2026-03-10");
   });
@@ -614,7 +587,6 @@ describe("F15: toGoogleEventPayload end before start when endTime crosses midnig
       mkEvent({ date: "2026-03-15", startTime: "23:00", endTime: "00:30" }),
       "Asia/Kuala_Lumpur"
     );
-    console.log("cross-midnight payload:", JSON.stringify(p.start), JSON.stringify(p.end));
     // Correct: end must be on the next day (2026-03-16T00:30) or rejected.
     expect((p.end as { dateTime: string }).dateTime).toBe("2026-03-16T00:30:00");
   });
@@ -638,8 +610,6 @@ describe("F16: ICS UNTIL is UTC while DTSTART is TZID-local (RFC 5545 violation)
     );
     const rrule = ics.split("\r\n").find((l) => l.startsWith("RRULE"));
     const dtstart = ics.split("\r\n").find((l) => l.startsWith("DTSTART"));
-    console.log("DTSTART:", dtstart);
-    console.log("RRULE :", rrule);
     // RFC 5545 3.8.5.3: if DTSTART is tz-aware (TZID), UNTIL MUST be local
     // (form 2), NOT UTC Z-suffixed. Z here makes the rule end 8h early —
     // for KL (+08:00) the last Monday occurrence 2026-03-30T09:00 local

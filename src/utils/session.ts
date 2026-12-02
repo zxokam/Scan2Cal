@@ -1,8 +1,8 @@
 /**
  * Signed, stateless session cookies (HMAC-SHA256). Holds the Google OAuth
- * session (tokens + profile) and the short-lived pending-events reference.
- * No database: the cookie itself is the session store, and tokens are only
- * kept for the session lifetime (signed, httpOnly, 7-day max).
+ * session (tokens + profile). No database: the cookie itself is the session
+ * store, and tokens are only kept for the session lifetime (signed, httpOnly,
+ * 7-day max).
  *
  * IMPORTANT: never store secrets in the browser beyond this signed cookie —
  * the refresh token is kept server-side only via the httpOnly cookie.
@@ -12,7 +12,6 @@ import type { GoogleAccount } from "@/types";
 
 const SESSION_COOKIE = "s2c_session";
 const OAUTH_COOKIE = "s2c_oauth";
-const PENDING_COOKIE = "s2c_pending";
 const MAX_AGE_S = 7 * 24 * 60 * 60; // 7 days
 
 export interface SessionData {
@@ -20,10 +19,6 @@ export interface SessionData {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number; // epoch ms
-}
-
-interface PendingRef {
-  ok: boolean;
 }
 
 function getAuthSecret(): string {
@@ -109,16 +104,6 @@ export function readOAuthState(req: Request): string | null {
 
 export function clearOAuthState(res: Response): void {
   res.headers.append("Set-Cookie", clearCookieHeader(OAUTH_COOKIE, "/api/auth"));
-}
-
-/** Mark "reviewed events preserved" so the review page can restore after OAuth. */
-export function setPendingFlag(res: Response): void {
-  res.headers.append("Set-Cookie", cookieHeader(PENDING_COOKIE, seal({ ok: true } as PendingRef), 1800));
-}
-
-export function readPendingFlag(req: Request): boolean {
-  const cookies = parseCookies(req);
-  return unseal<PendingRef>(cookies[PENDING_COOKIE])?.ok === true;
 }
 
 // ─── OAuth helpers ───────────────────────────────────────────────────────────

@@ -34,18 +34,6 @@ export function getAppUrl(): string {
   return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export function isIlmuConfigured(): boolean {
-  return Boolean(process.env.ILMU_API_KEY);
-}
-
-export function isGoogleConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CLIENT_ID &&
-    process.env.GOOGLE_CLIENT_SECRET &&
-    process.env.GOOGLE_REDIRECT_URI
-  );
-}
-
 // ─── Upload limits (mirror ILMU Vision API constraints) ─────────────────────
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB per image (API: 20 MB)

@@ -5,7 +5,6 @@ import {
   readOAuthState,
   clearOAuthState,
   setSessionCookie,
-  setPendingFlag,
 } from "@/utils/session";
 
 export const runtime = "nodejs";
@@ -65,7 +64,6 @@ export async function GET(req: Request) {
       refreshToken: tokens.refreshToken,
       expiresAt: tokens.expiresAt,
     });
-    setPendingFlag(res);
     clearOAuthState(res);
     return res;
   } catch (err) {

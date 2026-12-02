@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import {
   ALLOWED_MIME,
   MAX_IMAGES_PER_SCAN,
-  MAX_PDF_BYTES,
   MAX_IMAGE_BYTES,
   MAX_PDF_PAGES,
   RATE_LIMIT,

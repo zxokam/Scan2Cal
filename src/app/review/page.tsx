@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   Download,
   ExternalLink,
-  Repeat,
   Plus,
 } from "lucide-react";
 import { AppShell } from "@/components/navigation/AppShell";
@@ -234,7 +233,6 @@ export default function ReviewPage() {
             Add
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowPreview((v) => !v)}>
-            <Repeat className="w-0 h-0 hidden" aria-hidden />
             {showPreview ? "List" : "Calendar"}
           </Button>
         </div>

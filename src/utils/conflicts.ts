@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "@/types";
-import { expandRecurrence, timeToMinutes, parseDate, firstMatchingWeekday, defaultSemesterEnd } from "./datetime";
+import { expandRecurrence, timeToMinutes, firstMatchingWeekday, defaultSemesterEnd } from "./datetime";
 
 // Occurrence expansion for dateless events anchors at "next matching weekday
 // from today"; freeze the anchor once so preview, conflicts, ICS and Google
@@ -30,19 +30,6 @@ export function effectiveUntil(e: CalendarEvent): string | null {
   const anchor = effectiveDate(e);
   if (anchor && e.recurrence) return defaultSemesterEnd(anchor);
   return null;
-}
-
-/** True when two events would land on the same date with overlapping times. */
-export function hasTimeOverlap(
-  a: { date: string; startTime: string | null; endTime: string | null },
-  b: { date: string; startTime: string | null; endTime: string | null }
-): boolean {
-  if (!a.startTime || !b.startTime) return false;
-  const aStart = timeToMinutes(a.startTime);
-  const aEnd = a.endTime ? timeToMinutes(a.endTime) : aStart + 60;
-  const bStart = timeToMinutes(b.startTime);
-  const bEnd = b.endTime ? timeToMinutes(b.endTime) : bStart + 60;
-  return aStart < bEnd && bStart < aEnd;
 }
 
 /**
@@ -185,23 +172,4 @@ export function localDuplicateKey(e: {
     return `${title}|${d}|${t ?? "23:59"}`;
   }
   return `${title}|`;
-}
-
-export function datesInRange(from: string, to: string, daysCap = 120): string[] {
-  const out: string[] = [];
-  let cur = from;
-  const limit = parseDate(from);
-  limit.setUTCDate(limit.getUTCDate() + daysCap);
-  const limitStr = limit.toISOString().slice(0, 10);
-  while (cur <= to && cur <= limitStr) {
-    out.push(cur);
-    cur = addDaysLocal(cur);
-  }
-  return out;
-}
-
-function addDaysLocal(d: string): string {
-  const dt = parseDate(d);
-  dt.setUTCDate(dt.getUTCDate() + 1);
-  return dt.toISOString().slice(0, 10);
 }

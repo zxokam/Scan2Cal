@@ -4,6 +4,7 @@
  */
 import type { CalendarEvent } from "@/types";
 import { eventOccurrences, effectiveDate, effectiveUntil } from "./conflicts";
+import { addDays, endAfterDuration, endOnOrAfter } from "./datetime";
 
 export function icsEscape(s: string): string {
   return s
@@ -45,7 +46,7 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
     // Deadline as a timed event (1h duration, matching the Google sync path)
     const [d, t] = e.deadline.split("T");
     const start = t || "23:59";
-    const end = icsEndAfterDuration(d, start, 60);
+    const end = endAfterDuration(d, start, 60);
     push("BEGIN:VEVENT");
     push(`UID:${e.id}@scan2cal`);
     push(`DTSTAMP:${icsStamp(new Date().toISOString().slice(0, 10), "12:00")}`);
@@ -84,15 +85,15 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
   push(`DTSTAMP:${icsStamp(new Date().toISOString().slice(0, 10), "12:00")}`);
 
   if (allDay) {
-    const next = addDaysIcs(occs[0].date, 1);
+    const next = addDays(occs[0].date, 1);
     push(`DTSTART;VALUE=DATE:${occs[0].date.replace(/-/g, "")}`);
     push(`DTEND;VALUE=DATE:${next.replace(/-/g, "")}`);
   } else {
     const start = occs[0];
     // End on/after start — rolls to next day when endTime crosses midnight
     const endTime = e.endTime
-      ? icsEndOnOrAfter(start.date, start.startTime, e.endTime)
-      : icsEndAfterDuration(start.date, start.startTime, 60);
+      ? endOnOrAfter(start.date, start.startTime, e.endTime)
+      : endAfterDuration(start.date, start.startTime, 60);
     if (tzid) {
       push(`DTSTART;TZID=${tzid}:${icsStamp(start.date, start.startTime)}`);
       push(`DTEND;TZID=${tzid}:${icsStamp(endTime.date, endTime.time)}`);
@@ -125,34 +126,6 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
   }
   push("END:VEVENT");
   return lines;
-}
-
-function addDaysIcs(d: string, days: number): string {
-  const dt = new Date(Date.parse(d));
-  dt.setUTCDate(dt.getUTCDate() + days);
-  return dt.toISOString().slice(0, 10);
-}
-
-const toMinutes = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-};
-
-/** End = start + durationMinutes, rolling into the next day when needed. */
-function icsEndAfterDuration(date: string, time: string, durationMinutes: number): { date: string; time: string } {
-  const total = toMinutes(time) + durationMinutes;
-  const days = Math.floor(total / 1440);
-  const rem = total % 1440;
-  return {
-    date: days > 0 ? addDaysIcs(date, days) : date,
-    time: `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`,
-  };
-}
-
-/** Same-day endTime, or next day when endTime is on/before start (crosses midnight). */
-function icsEndOnOrAfter(date: string, startTime: string, endTime: string): { date: string; time: string } {
-  if (toMinutes(endTime) > toMinutes(startTime)) return { date, time: endTime };
-  return { date: addDaysIcs(date, 1), time: endTime };
 }
 
 /** RFC 5545 §3.1: content lines must be folded at 75 octets. */

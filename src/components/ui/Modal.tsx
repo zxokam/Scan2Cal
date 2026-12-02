@@ -57,7 +57,6 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
     window.addEventListener("keydown", onKey);
 
     // Scroll lock only while the LAST modal in the stack
-    const wasLocked = document.body.style.overflow === "hidden";
     document.body.style.overflow = "hidden";
 
     // Move focus into the dialog
@@ -72,7 +71,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       const idx = modalStack.indexOf(id);
       if (idx >= 0) modalStack.splice(idx, 1);
       // Release the lock only when no modals remain open
-      if (modalStack.length === 0) document.body.style.overflow = wasLocked ? "" : "";
+      if (modalStack.length === 0) document.body.style.overflow = "";
       else document.body.style.overflow = "hidden";
     };
   }, [open, onClose]);
