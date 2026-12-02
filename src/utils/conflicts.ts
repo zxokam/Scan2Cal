@@ -105,27 +105,41 @@ export function missingInfo(e: CalendarEvent): string[] {
 }
 
 export function isSyncable(e: CalendarEvent): boolean {
-  return e.selected && (e.date || e.deadline) !== null;
+  return Boolean(e.selected) === true && (Boolean(e.date) || Boolean(e.deadline));
 }
 
 // ─── Google-side duplicate key (compares against events already in calendar) ─
+// Google echoes start as RFC3339 ("2026-03-15T09:00:00+08:00" timed,
+// "2026-03-15" all-day). Normalize both sides to title|date|HH:MM|* so
+// a local event and the same event in Google produce identical keys.
 
 export function googleDuplicateKey(e: {
   summary?: string;
   start?: { dateTime?: string; date?: string };
 }): string {
   const title = (e.summary ?? "").trim().toLowerCase();
-  const start = e.start?.dateTime ?? e.start?.date ?? "";
-  return `${title}|${start}`;
+  if (e.start?.dateTime) {
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(e.start.dateTime);
+    if (m) return `${title}|${m[1]}|${m[2]}`;
+  }
+  if (e.start?.date) return `${title}|${e.start.date}|allday`;
+  return `${title}|`;
 }
 
 export function localDuplicateKey(e: {
   title: string;
   date: string | null;
   startTime: string | null;
+  deadline?: string | null;
 }): string {
-  const start = e.date ? `${e.date}T${e.startTime ?? ""}` : "";
-  return `${e.title.trim().toLowerCase()}|${start}`;
+  const title = e.title.trim().toLowerCase();
+  if (e.date && e.startTime) return `${title}|${e.date}|${e.startTime}`;
+  if (e.date) return `${title}|${e.date}|allday`;
+  if (e.deadline) {
+    const [d, t] = e.deadline.split("T");
+    return `${title}|${d}|${t ?? "23:59"}`;
+  }
+  return `${title}|`;
 }
 
 export function datesInRange(from: string, to: string, daysCap = 120): string[] {

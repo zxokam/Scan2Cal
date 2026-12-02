@@ -67,7 +67,18 @@ function ScanContent() {
         }),
         signal: controller.signal,
       });
-      const data = (await res.json()) as ScanResult & { error?: string };
+      // Guard against non-JSON responses (proxy HTML error pages etc.)
+      const text = await res.text();
+      let data: ScanResult & { error?: string };
+      try {
+        data = JSON.parse(text) as ScanResult & { error?: string };
+      } catch {
+        throw new Error(
+          res.ok
+            ? "The scanning service returned an unexpected response."
+            : `Scanning failed (${res.status}). Please retry in a moment.`
+        );
+      }
       if (!res.ok) {
         throw new Error(data.error ?? `Scanning failed (${res.status}).`);
       }

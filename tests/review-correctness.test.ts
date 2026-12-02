@@ -52,7 +52,7 @@ describe("F1: duplicate keys never match (timed events)", () => {
     // Google API always echoes back RFC3339 with seconds and offset.
     const googleKey = googleDuplicateKey({
       summary: "Class",
-      start: { dateTime: "2026-03-15T09:00:00+08:00", timeZone: "Asia/Kuala_Lumpur" },
+      start: { dateTime: "2026-03-15T09:00:00+08:00" },
     });
     console.log("localKey :", JSON.stringify(localKey));
     console.log("googleKey:", JSON.stringify(googleKey));
@@ -120,6 +120,81 @@ describe("F2: syncEvents with mocked Google API", () => {
     console.log("POST count:", posts);
     vi.unstubAllGlobals();
     // Correct behavior: status "duplicate" and no POST.
+    expect(results[0].status).toBe("duplicate");
+    expect(posts).toBe(0);
+  });
+
+  it("same title, same date, DIFFERENT time (09:00 local vs 18:00 in calendar) is falsely flagged duplicate", async () => {
+    // The middle arm k.startsWith(`${title}|${e.date}`) matches ANY google
+    // event with the same title on the same date, regardless of time.
+    const getBody = {
+      items: [
+        {
+          id: "g1",
+          summary: "Class",
+          start: { dateTime: "2026-03-15T18:00:00+08:00" },
+          status: "confirmed",
+        },
+      ],
+    };
+    let posts = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/events?")) {
+        return new Response(JSON.stringify(getBody), { status: 200 });
+      }
+      if (init?.method === "POST") {
+        posts++;
+        return new Response(JSON.stringify({ id: "new", htmlLink: "http://x" }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await syncEvents(
+      "token",
+      [mkEvent({ title: "Class", date: "2026-03-15", startTime: "09:00", endTime: "10:00" })],
+      { calendarId: "cal", timezone: "Asia/Kuala_Lumpur", checkDuplicates: true, checkConflicts: false }
+    );
+    vi.unstubAllGlobals();
+    console.log("diff-time results:", JSON.stringify(results), "POSTs:", posts);
+    // Correct: an 18:00 event is not a duplicate of a 09:00 event.
+    expect(results[0].status).not.toBe("duplicate");
+    expect(posts).toBe(1);
+  });
+
+  it("deadline-only event skips the duplicate check entirely (e.date is null)", async () => {
+    // Google already has the exact deadline event; re-sync should flag it.
+    const getBody = {
+      items: [
+        {
+          id: "g1",
+          summary: "Essay due",
+          start: { dateTime: "2026-03-15T23:59:00+08:00" },
+          status: "confirmed",
+        },
+      ],
+    };
+    let posts = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/events?")) {
+        return new Response(JSON.stringify(getBody), { status: 200 });
+      }
+      if (init?.method === "POST") {
+        posts++;
+        return new Response(JSON.stringify({ id: "new", htmlLink: "http://x" }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await syncEvents(
+      "token",
+      [mkEvent({ title: "Essay due", date: null, deadline: "2026-03-15T23:59" })],
+      { calendarId: "cal", timezone: "Asia/Kuala_Lumpur", checkDuplicates: true, checkConflicts: false }
+    );
+    vi.unstubAllGlobals();
+    console.log("deadline results:", JSON.stringify(results), "POSTs:", posts);
+    // Correct: exact same event already in calendar → duplicate, no POST.
     expect(results[0].status).toBe("duplicate");
     expect(posts).toBe(0);
   });
@@ -207,9 +282,11 @@ describe("F5: deadline duration inconsistency ICS vs Google", () => {
     console.log("ICS DURATION:", duration);
     console.log("Google start:", JSON.stringify(payload.start));
     console.log("Google end  :", JSON.stringify(payload.end));
-    // Correct: same duration in both, and end must not wrap to 00:59 same date.
-    expect(duration).toBe("DURATION:PT1H");
-    expect((payload.end as { dateTime: string }).dateTime).toBe("2026-04-01T00:59:00");
+    // Correct: 1h duration in both paths, and the end must roll to the NEXT
+    // day (23:59 + 1h = 00:59 next day), not wrap back to the same date.
+    const dtEnd = ics.split("\r\n").find((l) => l.startsWith("DTEND"));
+    expect(dtEnd).toBe("DTEND;TZID=Asia/Kuala_Lumpur:20260316T005900");
+    expect((payload.end as { dateTime: string }).dateTime).toBe("2026-03-16T00:59:00");
   });
 });
 

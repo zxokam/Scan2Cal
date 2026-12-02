@@ -5,6 +5,9 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["var(--font-roboto)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+      },
       colors: {
         surface: {
           50: "var(--s50)",

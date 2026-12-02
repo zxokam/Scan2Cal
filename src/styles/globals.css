@@ -14,7 +14,7 @@
   --on-accent: #ffffff;
   --danger: #dc2626;
   --success: #16a34a;
-  --warn: #d97706;
+  --warn: #b45309; /* amber-700: 5.0:1 on white, 4.7:1 on s100 — AA for normal text */
 }
 
 .dark {

@@ -66,7 +66,9 @@ export default function ReviewPage() {
       try {
         const res = await fetch("/api/calendar/list", { cache: "no-store" });
         if (res.status === 401) {
-          push({ title: "Session expired", description: "Please reconnect your Google account.", variant: "warning" });
+          // Session dead: stop the skeleton, surface the reconnect path
+          setCalendars([]);
+          push({ title: "Session expired", description: "Please reconnect your Google account in Settings.", variant: "warning" });
           return;
         }
         const data = (await res.json()) as { calendars?: CalendarListEntry[]; error?: string };
@@ -76,9 +78,11 @@ export default function ReviewPage() {
           const primary = data.calendars.find((c) => c.primary);
           setCalendarId((preferred ?? primary ?? data.calendars[0])?.id ?? "");
         } else if (data.error) {
+          setCalendars([]);
           push({ title: "Could not load calendars", description: data.error, variant: "error" });
         }
       } catch {
+        setCalendars([]);
         push({ title: "Network error", description: "Could not load your calendars. Check your connection.", variant: "error" });
       }
     })();

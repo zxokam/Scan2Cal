@@ -38,7 +38,8 @@ function safeReminders(v: unknown): Reminder[] {
     } else if (r && typeof r === "object") {
       const o = r as Record<string, unknown>;
       const min = Number(o.minutes ?? o.minutesBefore ?? 30);
-      if (min > 0 && min <= 40320) mapped.push({ minutes: min, method: "notification" });
+      const method = o.method === "email" ? "email" : "notification";
+      if (min > 0 && min <= 40320) mapped.push({ minutes: min, method });
     }
   }
   return mapped.slice(0, 5);
@@ -61,12 +62,16 @@ function safeRecurrence(v: unknown): CalendarEvent["recurrence"] {
 }
 
 /**
- * Normalise one raw event object. Returns events with uncertainFields so the
- * UI can highlight what needs the user's attention.
+ * Normalise one raw event object. Preserves identity fields (id, selected,
+ * colorId, reminders, recurrence) when already present — the sync route
+ * re-runs this on client-reviewed events, and the review UI correlates sync
+ * results by id. Returns events with uncertainFields so the UI can highlight
+ * what needs the user's attention.
  */
 export function normalizeEvent(raw: unknown, idx: number): CalendarEvent | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
+  const prev = raw as Partial<CalendarEvent>;
 
   const title = str(o.title ?? o.eventTitle ?? o.name, 160);
   const subject = str(o.subject ?? o.subjectName, 160);
@@ -112,11 +117,21 @@ export function normalizeEvent(raw: unknown, idx: number): CalendarEvent | null 
     }
   }
 
+  // safeRecurrence validates both AI output and round-tripped review-UI
+  // events; never trust client-provided recurrence blindly.
   const recurrence = safeRecurrence(o.recurrence);
   if (recurrence && !date) uncertain.push("recurrenceStart");
 
+  // safeReminders handles both AI output and round-tripped review-UI events
+  // (preserving the method field); re-validates every entry either way.
+  const reminders = safeReminders(o.reminders);
+
+  // Preserved color must still be a valid Google color id
+  const preservedColor =
+    typeof prev.colorId === "string" && VALID_COLORS.has(prev.colorId) ? prev.colorId : undefined;
+
   return {
-    id: `evt-${idx}-${Date.now().toString(36)}`,
+    id: typeof prev.id === "string" && prev.id ? prev.id : `evt-${idx}-${Date.now().toString(36)}`,
     title: effectiveTitle ?? "Untitled event",
     subject,
     subjectCode,
@@ -128,11 +143,11 @@ export function normalizeEvent(raw: unknown, idx: number): CalendarEvent | null 
     description: str(o.description ?? o.notes, 1000),
     organizer: str(o.organizer ?? o.lecturer, 160),
     category,
-    colorId,
-    reminders: safeReminders(o.reminders),
+    colorId: colorId ?? preservedColor,
+    reminders: reminders,
     recurrence,
     uncertainFields: [...new Set(uncertain)],
-    selected: true,
+    selected: typeof prev.selected === "boolean" ? prev.selected : true,
   };
 }
 

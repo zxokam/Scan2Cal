@@ -84,9 +84,16 @@ describe("rateLimit", () => {
     expect(res.retryAfterMs).toBeGreaterThan(0);
   });
 
-  it("uses x-forwarded-for for client keys", () => {
+  it("uses the last x-forwarded-for hop (trusted proxy observation) for client keys", () => {
     const req = new Request("https://x.test", {
       headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
+    });
+    expect(clientKey(req)).toBe("5.6.7.8");
+  });
+
+  it("uses the single x-forwarded-for hop when no proxy chain exists", () => {
+    const req = new Request("https://x.test", {
+      headers: { "x-forwarded-for": "1.2.3.4" },
     });
     expect(clientKey(req)).toBe("1.2.3.4");
   });

@@ -51,9 +51,14 @@ export function EventCard({ event: e, duplicate, conflict, onToggle, onEdit, onA
               : e.date
                 ? formatDateTimeHuman(e.date, e.startTime, e.endTime)
                 : "No date detected"}
-            {e.recurrence && e.date && (
+            {e.recurrence && e.date && e.recurrence.until >= e.date && (
               <span className="text-accent">
                 {" "}· repeats {e.recurrence.freq} until {e.recurrence.until}
+              </span>
+            )}
+            {e.recurrence && e.date && (!e.recurrence.until || e.recurrence.until < e.date) && (
+              <span className="text-warn">
+                {" "}· repeat rule expired or missing end date — syncs as a single event
               </span>
             )}
           </p>

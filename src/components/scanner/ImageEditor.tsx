@@ -31,12 +31,20 @@ export function ImageEditor({ doc, onClose, onSave }: ImageEditorProps) {
   const [naturalSize, setNaturalSize] = useState({ w: 1, h: 1 });
 
   const open = Boolean(doc);
+  const openDocId = doc?.id;
+  const lastDocIdRef = useRef<string | null>(null);
 
-  // reset on open
-  if (doc && dataUrl !== doc.dataUrl) {
-    setDataUrl(doc.dataUrl);
+  // Reset stale crop/error whenever the editor (re)opens — including when the
+  // SAME document is reopened after a cancelled edit.
+  if (openDocId && lastDocIdRef.current !== openDocId) {
+    lastDocIdRef.current = openDocId;
+    if (dataUrl !== doc?.dataUrl) setDataUrl(doc?.dataUrl ?? "");
     setCrop(null);
+    setDrag(null);
     setError(null);
+  }
+  if (!open && lastDocIdRef.current !== null) {
+    lastDocIdRef.current = null;
   }
 
   const rel = (e: React.PointerEvent) => {

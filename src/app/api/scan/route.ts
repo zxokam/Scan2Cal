@@ -33,8 +33,10 @@ export async function POST(req: Request) {
   }
 
   // ── Parse body with size guard ──
-  const contentLength = Number(req.headers.get("content-length") ?? 0);
-  if (contentLength > 26 * 1024 * 1024) {
+  // Content-length is client-controlled and absent under chunked encoding;
+  // measure the actual body size instead.
+  const rawBody = await req.text();
+  if (rawBody.length > 26 * 1024 * 1024) {
     return NextResponse.json(
       { error: "Upload too large. Keep the total under 25 MB." },
       { status: 413 }
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
 
   let body: ScanBody;
   try {
-    body = (await req.json()) as ScanBody;
+    body = JSON.parse(rawBody) as ScanBody;
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }

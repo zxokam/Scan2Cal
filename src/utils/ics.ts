@@ -4,7 +4,6 @@
  */
 import type { CalendarEvent } from "@/types";
 import { eventOccurrences } from "./conflicts";
-import { addMinutes } from "./datetime";
 
 export function icsEscape(s: string): string {
   return s
@@ -28,10 +27,13 @@ function icsRecurrenceRule(e: CalendarEvent): string | null {
   if (r.freq === "weekly" && r.byDay?.length) {
     parts.push(`BYDAY=${r.byDay.map((d) => WEEKDAY_MAP[d]).join(",")}`);
   }
-  if (r.excludedDates.length) {
-    parts.push(`EXDATE=${r.excludedDates.map((d) => `${d.replace(/-/g, "")}T000000`).join(",")}`);
-  }
   return `RRULE:${parts.join(";")}`;
+}
+
+function icsExdateProperty(e: CalendarEvent): string | null {
+  if (!e.recurrence?.excludedDates.length) return null;
+  const dates = e.recurrence.excludedDates.map((d) => `${d.replace(/-/g, "")}T000000Z`);
+  return `EXDATE:${dates.join(",")}`;
 }
 
 function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
@@ -39,14 +41,20 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
   const push = (s: string) => lines.push(s);
 
   if (e.deadline && !e.date) {
-    // Deadline as a timed event
+    // Deadline as a timed event (1h duration, matching the Google sync path)
     const [d, t] = e.deadline.split("T");
+    const start = t || "23:59";
+    const end = icsEndAfterDuration(d, start, 60);
     push("BEGIN:VEVENT");
     push(`UID:${e.id}@scan2cal`);
     push(`DTSTAMP:${icsStamp(new Date().toISOString().slice(0, 10), "12:00")}`);
-    if (tzid) push(`DTSTART;TZID=${tzid}:${icsStamp(d, t)}`);
-    else push(`DTSTART:${icsStamp(d, t)}`);
-    push(`DURATION:PT30M`);
+    if (tzid) {
+      push(`DTSTART;TZID=${tzid}:${icsStamp(d, start)}`);
+      push(`DTEND;TZID=${tzid}:${icsStamp(end.date, end.time)}`);
+    } else {
+      push(`DTSTART:${icsStamp(d, start)}`);
+      push(`DTEND:${icsStamp(end.date, end.time)}`);
+    }
     push(`SUMMARY:${icsEscape(e.title)}`);
     if (e.location) push(`LOCATION:${icsEscape(e.location)}`);
     const descParts = [e.description, e.organizer ? `Organiser: ${e.organizer}` : ""].filter(Boolean);
@@ -77,18 +85,23 @@ function eventVevent(e: CalendarEvent, tzid: string | null): string[] {
     push(`DTEND;VALUE=DATE:${next.replace(/-/g, "")}`);
   } else {
     const start = occs[0];
-    const endTime = e.endTime ?? addMinutes(start.startTime, 60);
+    // End on/after start — rolls to next day when endTime crosses midnight
+    const endTime = e.endTime
+      ? icsEndOnOrAfter(start.date, start.startTime, e.endTime)
+      : icsEndAfterDuration(start.date, start.startTime, 60);
     if (tzid) {
       push(`DTSTART;TZID=${tzid}:${icsStamp(start.date, start.startTime)}`);
-      push(`DTEND;TZID=${tzid}:${icsStamp(start.date, endTime)}`);
+      push(`DTEND;TZID=${tzid}:${icsStamp(endTime.date, endTime.time)}`);
     } else {
       push(`DTSTART:${icsStamp(start.date, start.startTime)}`);
-      push(`DTEND:${icsStamp(start.date, endTime)}`);
+      push(`DTEND:${icsStamp(endTime.date, endTime.time)}`);
     }
   }
 
   const rrule = icsRecurrenceRule(e);
   if (rrule && occs.length > 1) push(rrule);
+  const exdate = icsExdateProperty(e);
+  if (exdate && rrule && occs.length > 1) push(exdate);
 
   push(`SUMMARY:${icsEscape(e.title)}`);
   if (e.location) push(`LOCATION:${icsEscape(e.location)}`);
@@ -116,6 +129,40 @@ function addDaysIcs(d: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+const toMinutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** End = start + durationMinutes, rolling into the next day when needed. */
+function icsEndAfterDuration(date: string, time: string, durationMinutes: number): { date: string; time: string } {
+  const total = toMinutes(time) + durationMinutes;
+  const days = Math.floor(total / 1440);
+  const rem = total % 1440;
+  return {
+    date: days > 0 ? addDaysIcs(date, days) : date,
+    time: `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`,
+  };
+}
+
+/** Same-day endTime, or next day when endTime is on/before start (crosses midnight). */
+function icsEndOnOrAfter(date: string, startTime: string, endTime: string): { date: string; time: string } {
+  if (toMinutes(endTime) > toMinutes(startTime)) return { date, time: endTime };
+  return { date: addDaysIcs(date, 1), time: endTime };
+}
+
+/** RFC 5545 §3.1: content lines must be folded at 75 octets. */
+function foldIcsLine(line: string): string[] {
+  if (line.length <= 75) return [line];
+  const out: string[] = [line.slice(0, 75)];
+  let rest = line.slice(75);
+  while (rest.length > 0) {
+    out.push(` ${rest.slice(0, 74)}`);
+    rest = rest.slice(74);
+  }
+  return out;
+}
+
 export function buildIcs(events: CalendarEvent[], timezone: string): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -130,5 +177,9 @@ export function buildIcs(events: CalendarEvent[], timezone: string): string {
     lines.push(...eventVevent(e, timezone));
   }
   lines.push("END:VCALENDAR");
-  return lines.join("\r\n") + "\r\n";
+  return (
+    lines
+      .flatMap(foldIcsLine)
+      .join("\r\n") + "\r\n"
+  );
 }

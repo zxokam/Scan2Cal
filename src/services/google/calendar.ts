@@ -199,9 +199,13 @@ export async function listUpcomingEvents(
   fromIso: string,
   toIso: string
 ): Promise<GoogleEventLite[]> {
+  // fromIso/toIso are user-local wall dates; widen by a day each side so
+  // UTC-offset events on the boundary days fall inside the window.
+  const from = addDayN(fromIso, -1);
+  const to = addDayN(toIso, 1);
   const params = new URLSearchParams({
-    timeMin: `${fromIso}T00:00:00Z`,
-    timeMax: `${toIso}T23:59:59Z`,
+    timeMin: `${from}T00:00:00Z`,
+    timeMax: `${to}T23:59:59Z`,
     maxResults: "500",
     orderBy: "startTime",
     singleEvents: "true",
@@ -246,17 +250,20 @@ export function toGoogleEventPayload(e: CalendarEvent, timezone: string) {
 
   if (e.deadline && !e.date) {
     const [d, t] = e.deadline.split("T");
-    payload.start = googleTime(d, t || "23:59", timezone);
-    payload.end = googleTime(d, addHoursLocal(t || "23:59", 1), timezone);
+    const start = t || "23:59";
+    payload.start = googleTime(d, start, timezone);
+    const end = endAfterDuration(d, start, 60);
+    payload.end = googleTime(end.date, end.time, timezone);
   } else if (e.date && !e.startTime) {
     // All-day event: end is exclusive (+1 day)
     payload.start = { date: e.date };
     payload.end = { date: addDay(e.date) };
   } else if (e.date) {
     const start = e.startTime!;
-    const end = e.endTime || addHoursLocal(start, 1);
+    // end defaults to start + 1h; durations may cross midnight
+    const end = e.endTime ? endOnOrAfter(e.date, start, e.endTime) : endAfterDuration(e.date, start, 60);
     payload.start = googleTime(e.date, start, timezone);
-    payload.end = googleTime(e.date, end, timezone);
+    payload.end = googleTime(end.date, end.time, timezone);
   }
 
   if (e.recurrence && e.date) {
@@ -281,11 +288,31 @@ function addDay(d: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function addHoursLocal(t: string, h: number): string {
-  const [hh, mm] = t.split(":").map(Number);
-  const total = hh * 60 + mm + h * 60;
-  const nh = Math.floor(total / 60) % 24;
-  return `${String(nh).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+/** End = start + durationMinutes, rolling into the next day when needed. */
+function endAfterDuration(date: string, time: string, durationMinutes: number): { date: string; time: string } {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + durationMinutes;
+  const days = Math.floor(total / 1440);
+  const rem = total % 1440;
+  const endDate = days > 0 ? addDayN(date, days) : date;
+  return { date: endDate, time: `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}` };
+}
+
+/** Same-day endTime, or rolls to next day when endTime is on/before start. */
+function endOnOrAfter(date: string, startTime: string, endTime: string): { date: string; time: string } {
+  const toMin = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  if (toMin(endTime) > toMin(startTime)) return { date, time: endTime };
+  // endTime on/before start = crosses midnight (e.g. 23:00 → 00:30)
+  return { date: addDayN(date, 1), time: endTime };
+}
+
+function addDayN(d: string, n: number): string {
+  const dt = new Date(Date.parse(d));
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().slice(0, 10);
 }
 
 // ─── Sync ────────────────────────────────────────────────────────────────────
@@ -326,27 +353,16 @@ export async function syncEvents(
 
   for (const e of events) {
     try {
-      if (options.checkDuplicates && e.date) {
+      if (options.checkDuplicates) {
         const key = localDuplicateKey(e);
-        // Compare with timezone-free local form and google normalized form
-        if (existingKeys.size) {
-          const normalized = key.replace("T", "T").replace(/:00$/, ":00");
-          const dtMatch = [...existingKeys].some((k) => {
-            return (
-              k === key ||
-              k.startsWith(`${e.title.trim().toLowerCase()}|${e.date}`) ||
-              k.startsWith(`${e.title.trim().toLowerCase()}|${e.date}T${e.startTime ?? ""}`)
-            );
+        if (existingKeys.has(key)) {
+          results.push({
+            eventId: e.id,
+            title: e.title,
+            status: "duplicate",
+            message: "A similar event already exists in this calendar.",
           });
-          if (dtMatch) {
-            results.push({
-              eventId: e.id,
-              title: e.title,
-              status: "duplicate",
-              message: "A similar event already exists in this calendar.",
-            });
-            continue;
-          }
+          continue;
         }
       }
 
