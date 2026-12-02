@@ -34,9 +34,35 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
+// Runs before first paint so the correct theme class is on <html> from the
+// first frame — otherwise dark-mode users get a white flash on every load.
+const themeInitScript = `
+(function () {
+  try {
+    var theme = "system";
+    var raw = localStorage.getItem("s2c_settings");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && (parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system")) {
+        theme = parsed.theme;
+      }
+    }
+    var dark =
+      theme === "dark" ||
+      (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var root = document.documentElement;
+    root.classList.toggle("dark", dark);
+    root.classList.toggle("light", !dark);
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className="light">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className={`${roboto.variable} font-sans`}>
         <AppProviders>{children}</AppProviders>
       </body>
