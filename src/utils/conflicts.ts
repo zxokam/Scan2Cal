@@ -77,15 +77,23 @@ export function detectConflicts(events: CalendarEvent[]): ConflictPair[] {
 }
 
 /**
- * Detect duplicates within the scanned set (same title + same first date,
- * or same title + same time on recurring events).
+ * Detect duplicates within the scanned set. Keyed on title + date/time —
+ * or, for recurring timetable sessions without dates, title + weekday +
+ * time. Multiple weekly sessions of one subject (different day or slot)
+ * are legitimate and never duplicates.
  */
 export function detectDuplicates(events: CalendarEvent[]): Set<string> {
   const seen = new Map<string, string>(); // key -> first id
   const dupIds = new Set<string>();
   for (const e of events) {
     const titleKey = e.title.trim().toLowerCase();
-    const key = `${titleKey}|${e.date ?? e.deadline ?? ""}|${e.startTime ?? ""}`;
+    let key: string;
+    if (e.recurrence && !e.date) {
+      const days = e.recurrence.byDay ?? [];
+      key = `${titleKey}|w${days.join(",")}|${e.startTime ?? ""}|${e.endTime ?? ""}`;
+    } else {
+      key = `${titleKey}|${e.date ?? e.deadline ?? ""}|${e.startTime ?? ""}`;
+    }
     const first = seen.get(key);
     if (first) {
       dupIds.add(e.id);

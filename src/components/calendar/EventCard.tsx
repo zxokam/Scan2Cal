@@ -3,7 +3,7 @@
 import { AlertTriangle, Copy, MapPin, Pencil, User } from "lucide-react";
 import type { CalendarEvent } from "@/types";
 import { EVENT_COLORS, CATEGORY_LABELS } from "@/types";
-import { formatDateTimeHuman } from "@/utils/datetime";
+import { formatDateTimeHuman, MS_WEEKDAYS } from "@/utils/datetime";
 import { cn } from "@/utils/misc";
 
 interface EventCardProps {
@@ -51,6 +51,16 @@ export function EventCard({ event: e, duplicate, conflict, onToggle, onEdit, onA
               : e.date
                 ? formatDateTimeHuman(e.date, e.startTime, e.endTime)
                 : "No date detected"}
+            {!e.date && e.recurrence?.byDay?.length ? (
+              <span className="text-accent">
+                {" "}· every {e.recurrence.byDay.map((d) => MS_WEEKDAYS[d]).join(", ")}
+              </span>
+            ) : null}
+            {!e.date && e.startTime ? (
+              <span>
+                {" "}{e.startTime}{e.endTime ? `–${e.endTime}` : ""}
+              </span>
+            ) : null}
             {e.recurrence && e.date && e.recurrence.until && e.recurrence.until >= e.date && (
               <span className="text-accent">
                 {" "}· repeats {e.recurrence.freq} until {e.recurrence.until}

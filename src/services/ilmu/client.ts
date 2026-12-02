@@ -47,7 +47,13 @@ STRICT RULES:
 - Mark any value you are not fully confident about in "uncertainFields" (e.g. ["endTime","location"]).
 - Return ONLY valid JSON. No prose, no markdown fences.
 
-For weekly timetable patterns (class every Monday), set recurrence: {"freq":"weekly","byDay":[1],"until":null} and leave "date" null ONLY if no session date is visible; the app will ask the user for semester dates. If any concrete first date is visible, fill "date".
+WEEKLY TIMETABLE GRIDS (rows = days Mon-Sun, columns = time slots) — read them like this:
+- ONE event per distinct class session. The same subject code on different days or at different times is a SEPARATE event, never a duplicate — a subject with several lectures/labs per week is normal. Extract every session you can see.
+- Consecutive time columns holding the SAME subject code, group and room on one row form a SINGLE session spanning the whole block: a cell pair at "07:00 - 07:50" and "08:00 - 08:50" is one 07:00-08:50 session. Do NOT emit one event per column, and never emit the same session twice.
+- Each grid session gets "date": null, recurrence: {"freq":"weekly","byDay":[<weekday of its row>],"until":null}, the block's start/end times, and category "class". Weekday numbers: Sun=0, Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6.
+- Empty day rows (weekends with no cells) produce no events.
+
+For other weekly patterns (class every Monday on a poster), set recurrence: {"freq":"weekly","byDay":[1],"until":null} and leave "date" null ONLY if no session date is visible; the app will ask the user for semester dates. If any concrete first date is visible, fill "date".
 
 OUTPUT JSON SCHEMA:
 {

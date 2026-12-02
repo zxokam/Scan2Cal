@@ -161,6 +161,30 @@ export function normalizeEvent(raw: unknown, idx: number): CalendarEvent | null 
   };
 }
 
+/**
+ * Timetable models often emit the same grid session twice (once per merged
+ * time-column). An event is an exact duplicate only when title, day-of-week,
+ * start and end times, and location all match — multiple sessions of one
+ * subject per week are legitimate and must survive.
+ */
+function duplicateKey(e: CalendarEvent): string {
+  const days = e.recurrence?.byDay ?? [];
+  return [
+    e.title.trim().toLowerCase(),
+    e.date ?? "",
+    e.recurrence ? `w${days.join(",")}` : "",
+    e.startTime ?? "",
+    e.endTime ?? "",
+    (e.location ?? "").trim().toLowerCase(),
+  ].join("|");
+}
+
+function dedupEvents(e: CalendarEvent, idx: number, all: CalendarEvent[]): boolean {
+  if (idx === 0) return true;
+  const key = duplicateKey(e);
+  return !all.slice(0, idx).some((prev) => duplicateKey(prev) === key);
+}
+
 export interface ScanParseOutput {
   events: CalendarEvent[];
   language: "en" | "ms";
@@ -205,6 +229,7 @@ export function parseScanResponse(text: string): ScanParseOutput {
   const events = (eventsRaw as unknown[])
     .map((e, i) => normalizeEvent(e, i))
     .filter((e): e is CalendarEvent => e !== null)
+    .filter(dedupEvents)
     .slice(0, 100);
 
   const lang = root.language === "ms" ? "ms" : "en";

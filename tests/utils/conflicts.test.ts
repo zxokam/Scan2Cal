@@ -81,6 +81,51 @@ describe("detectDuplicates", () => {
     ]);
     expect(dups.size).toBe(0);
   });
+
+  it("does NOT flag weekly sessions of one subject on different days", () => {
+    const dups = detectDuplicates([
+      ev({
+        id: "a",
+        title: "ALGORITHM & COMPLEXITY",
+        date: null,
+        startTime: "07:00",
+        endTime: "08:50",
+        recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] },
+      }),
+      ev({
+        id: "b",
+        title: "ALGORITHM & COMPLEXITY",
+        date: null,
+        startTime: "10:00",
+        endTime: "11:50",
+        recurrence: { freq: "weekly", byDay: [5], until: null, excludedDates: [] },
+      }),
+    ]);
+    expect(dups.size).toBe(0);
+  });
+
+  it("flags a genuinely duplicated weekly session (same day and time)", () => {
+    const dups = detectDuplicates([
+      ev({
+        id: "a",
+        title: "ALGORITHM & COMPLEXITY",
+        date: null,
+        startTime: "07:00",
+        endTime: "08:50",
+        recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] },
+      }),
+      ev({
+        id: "b",
+        title: "ALGORITHM & COMPLEXITY",
+        date: null,
+        startTime: "07:00",
+        endTime: "08:50",
+        recurrence: { freq: "weekly", byDay: [1], until: null, excludedDates: [] },
+      }),
+    ]);
+    expect(dups.has("b")).toBe(true);
+    expect(dups.has("a")).toBe(false);
+  });
 });
 
 describe("eventOccurrences", () => {

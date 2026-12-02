@@ -149,6 +149,35 @@ describe("parseScanResponse", () => {
     expect(out.notes).toHaveLength(1);
   });
 
+  it("collapses a session the model emitted twice (merged grid columns)", () => {
+    const session = {
+      title: "ALGORITHM & COMPLEXITY",
+      subjectCode: "BCI2313",
+      date: null,
+      startTime: "07:00",
+      endTime: "08:50",
+      location: "BZ-01-112",
+      category: "class",
+      recurrence: { freq: "weekly", byDay: [1], until: null },
+    };
+    const out = parseScanResponse(JSON.stringify({ events: [session, { ...session }] }));
+    expect(out.events).toHaveLength(1);
+  });
+
+  it("keeps distinct sessions of one subject (different day = different session)", () => {
+    const mon = {
+      title: "ALGORITHM & COMPLEXITY",
+      date: null,
+      startTime: "07:00",
+      endTime: "08:50",
+      location: "BZ-01-112",
+      recurrence: { freq: "weekly", byDay: [1], until: null },
+    };
+    const fri = { ...mon, startTime: "10:00", endTime: "11:50", location: "BZ-03-083", recurrence: { freq: "weekly", byDay: [5], until: null } };
+    const out = parseScanResponse(JSON.stringify({ events: [mon, fri] }));
+    expect(out.events).toHaveLength(2);
+  });
+
   it("throws on invalid JSON", () => {
     expect(() => parseScanResponse("no json here")).toThrow();
   });
