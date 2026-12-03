@@ -147,13 +147,6 @@ body {
   .btn-quiet {
     @apply btn bg-accent-soft text-accent hover:bg-surface-200;
   }
-  .btn-danger {
-    @apply btn text-danger;
-    background: var(--danger-soft);
-  }
-  .btn-danger:hover {
-    opacity: 0.85;
-  }
   .btn-ghost {
     @apply btn hover:bg-surface-100 text-slate-600 dark:text-slate-300;
   }
@@ -216,7 +209,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .animate-fade-up, .animate-shimmer {
+  .skeleton, .animate-shimmer {
     animation: none;
   }
 }

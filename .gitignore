@@ -34,3 +34,6 @@ Thumbs.db/
 .vscode/*
 !.vscode/extensions.json
 *.local
+
+# local Figma design exports (reference only)
+design/

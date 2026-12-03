@@ -1,6 +1,6 @@
 // shortcut: bump this on every deploy with changed chunks; cache-first means
 // old devices keep stale JS until the version changes
-const CACHE = "scan2cal-v4";
+const CACHE = "scan2cal-v5";
 const PRECACHE = ["/", "/home", "/scan", "/manifest.json"];
 
 self.addEventListener("install", (event) => {

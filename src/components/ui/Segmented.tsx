@@ -8,9 +8,11 @@ interface SegmentedProps<T extends string> {
   onChange: (v: T) => void;
   className?: string;
   ariaLabel?: string;
+  /** "quiet" = soft accent pill for the active option; "filled" = solid accent button */
+  variant?: "quiet" | "filled";
 }
 
-export function Segmented<T extends string>({ options, value, onChange, className, ariaLabel }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, className, ariaLabel, variant = "quiet" }: SegmentedProps<T>) {
   return (
     <div
       role="radiogroup"
@@ -24,7 +26,7 @@ export function Segmented<T extends string>({ options, value, onChange, classNam
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={value === o.value ? "btn-quiet" : "btn-secondary"}
+          className={value === o.value ? (variant === "filled" ? "btn-primary" : "btn-quiet") : "btn-secondary"}
         >
           {o.label}
         </button>

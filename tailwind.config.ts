@@ -29,17 +29,12 @@ const config: Config = {
         "2xl": "1.125rem",
       },
       keyframes: {
-        "fade-up": {
-          from: { opacity: "0", transform: "translateY(8px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
         shimmer: {
           from: { backgroundPosition: "200% 0" },
           to: { backgroundPosition: "-200% 0" },
         },
       },
       animation: {
-        "fade-up": "fade-up 0.35s ease both",
         shimmer: "shimmer 1.6s linear infinite",
       },
     },

@@ -7,7 +7,6 @@ import { AppShell } from "@/components/navigation/AppShell";
 import { EventCard } from "@/components/calendar/EventCard";
 import { EventEditModal } from "@/components/calendar/EventEditModal";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast, useSettings, useGoogleSession } from "@/hooks/providers";
 import { useScanWorkflow } from "@/hooks/useScanWorkflow";
@@ -205,12 +204,18 @@ export default function ReviewPage() {
     window.open("https://calendar.google.com/calendar/u/0/r", "_blank", "noopener,noreferrer");
   };
 
+  // Calendar label for sync result rows; falls back to the id when the list
+  // hasn't loaded (e.g. session dropped mid-sync).
+  const calendarLabel = (id: string, list: CalendarListEntry[] | null) =>
+    list?.find((c) => c.id === id)?.summary ?? (id || "your calendar");
+
   const allSelected = selected.length > 0 && selected.length === events.length;
+  const needingAttention = events.filter(
+    (e) => !isSyncable(e) || duplicateIds.has(e.id) || conflictIds.has(e.id)
+  ).length;
   const selectionSummary = [
-    `${selected.length} of ${events.length} selected`,
-    conflicts.length > 0 ? `${conflicts.length} conflict${conflicts.length > 1 ? "s" : ""}` : "",
-    duplicateIds.size > 0 ? `${duplicateIds.size} possible duplicate${duplicateIds.size > 1 ? "s" : ""}` : "",
-    `${syncableCount} ready to sync`,
+    `${events.length} event${events.length === 1 ? "" : "s"}`,
+    needingAttention > 0 ? `${needingAttention} need${needingAttention === 1 ? "s" : ""} attention` : "all ready",
   ].filter(Boolean).join(" · ");
 
   return (
@@ -224,7 +229,9 @@ export default function ReviewPage() {
         </header>
 
         {!hydrated ? (
-          <section className="card space-y-4 p-5 sm:p-6" role="status" aria-label="Loading events">
+          <section className="card space-y-4 p-5 sm:p-6" role="status" aria-label="Loading the current scan">
+            <h2 className="text-xl font-semibold tracking-tight">Review events</h2>
+            <p className="text-sm text-surface-400">Loading the current scan.</p>
             <Skeleton className="h-6 w-36" />
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
@@ -236,6 +243,101 @@ export default function ReviewPage() {
             <Link href="/scan" className="btn-primary">Scan a document</Link>
           </section>
         ) : (
+          <>
+          {syncResults !== null && (
+            <section className="card space-y-4 p-5 sm:p-6" aria-label="Sync results">
+              {anyFailed ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="chip bg-warn/10 text-warn">Partial sync</span>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold tracking-tight">
+                      {summary.ok} event{summary.ok === 1 ? "" : "s"} added · {summary.failed} failed
+                    </h2>
+                    <p className="mt-1 text-sm text-surface-400">
+                      You can retry the failed event{summary.failed === 1 ? "" : "s"} or export what remains.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="chip bg-success/10 text-success">Sync complete</span>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold tracking-tight">
+                      {summary.ok + summary.duplicates} event{summary.ok + summary.duplicates === 1 ? "" : "s"} added
+                    </h2>
+                    <p className="mt-1 text-sm text-surface-400">Your calendar is up to date.</p>
+                  </div>
+                </>
+              )}
+
+              <ul className="divide-y divide-surface-200 border-t border-surface-200">
+                {(syncResults ?? []).map((r) => (
+                  <li key={r.eventId} className="flex flex-wrap items-center gap-3 py-3 first:pt-4">
+                    {r.status === "success" && <span className="chip bg-success/10 text-success">Added</span>}
+                    {r.status === "error" && <span className="chip bg-danger/10 text-danger">Sync failed</span>}
+                    {r.status === "duplicate" && <span className="chip bg-surface-100 text-surface-400">Duplicate</span>}
+                    {r.status === "conflict" && <span className="chip bg-warn/10 text-warn">Overlap</span>}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold">{r.title}</p>
+                      <p className="text-xs text-surface-400">
+                        {r.status === "success"
+                          ? `Added to ${calendarLabel(calendarId, calendars)}`
+                          : r.status === "duplicate"
+                            ? "Already in the calendar and skipped."
+                            : r.status === "conflict"
+                              ? "Review the affected event in your calendar."
+                              : r.message}
+                      </p>
+                      {r.calendarLink && (
+                        <a
+                          href={r.calendarLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-accent underline"
+                        >
+                          View in Google Calendar
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {syncWarnings.length > 0 && (
+                <ul className="space-y-1.5">
+                  {syncWarnings.map((w, i) => (
+                    <li key={i} className="text-xs text-warn flex gap-1.5">
+                      {w}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {anyFailed && remaining.length > 0 && (
+                  <>
+                    <Button onClick={() => void runSync()}>Retry failed</Button>
+                    <Button variant="secondary" onClick={() => exportIcs(remaining)}>
+                      Export remaining
+                    </Button>
+                  </>
+                )}
+                {!anyFailed && (
+                  <>
+                    <Button onClick={() => setSyncResults(null)}>Done</Button>
+                    <Button variant="secondary" onClick={openGoogleCalendar}>
+                      Open Google Calendar
+                    </Button>
+                  </>
+                )}
+              </div>
+            </section>
+          )}
+
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
             <section className="card min-w-0 p-4 sm:p-6" aria-labelledby="review-events-heading">
               <h2 id="review-events-heading" className={showPreview ? "sr-only" : "text-lg font-semibold"}>
@@ -374,6 +476,7 @@ export default function ReviewPage() {
               <p className="text-xs text-surface-400">Works with calendar apps that support .ics.</p>
             </section>
           </div>
+          </>
         )}
 
         <EventEditModal
@@ -385,72 +488,6 @@ export default function ReviewPage() {
           }}
           onDelete={deleteEvent}
         />
-
-        {/* Sync results — stays open until the user dismisses it; a new sync
-            run replaces the results in place instead of closing/reopening. */}
-        <Modal
-          open={syncResults !== null}
-          onClose={() => setSyncResults(null)}
-          title="Sync results"
-          footer={
-            <>
-              {anyFailed && remaining.length > 0 && (
-                <Button variant="secondary" onClick={() => void runSync()}>
-                  Retry failed
-                </Button>
-              )}
-              {remaining.length > 0 && (
-                <Button variant="secondary" onClick={() => exportIcs(remaining)}>
-                  Export remaining
-                </Button>
-              )}
-              <Button onClick={openGoogleCalendar}>
-                Open Google Calendar
-              </Button>
-            </>
-          }
-        >
-          {syncResults !== null && (
-            <p className="text-sm mb-3">
-              {summary.ok} added{summary.duplicates > 0 ? `, ${summary.duplicates} already in calendar` : ""}
-              {summary.failed > 0 ? `, ${summary.failed} failed` : ""}.
-              {summary.failed > 0 && " Failed events stay selected — retry or export them below."}
-            </p>
-          )}
-          {syncWarnings.length > 0 && (
-            <ul className="space-y-1.5 mb-4">
-              {syncWarnings.map((w, i) => (
-                <li key={i} className="text-xs text-warn flex gap-1.5">
-                  {w}
-                </li>
-              ))}
-            </ul>
-          )}
-          <ul className="space-y-2">
-            {(syncResults ?? []).map((r) => (
-              <li key={r.eventId} className="flex flex-wrap items-start gap-2.5 text-sm card p-3">
-                {r.status === "success" && <span className="chip bg-success/10 text-success">Added</span>}
-                {r.status === "error" && <span className="chip bg-danger/10 text-danger">Failed</span>}
-                {r.status === "duplicate" && <span className="chip bg-warn/10 text-warn">Duplicate</span>}
-                {r.status === "conflict" && <span className="chip bg-warn/10 text-warn">Overlap</span>}
-                <div className="min-w-0 flex-1">
-                  <p className="break-words font-medium">{r.title}</p>
-                  {r.message && <p className="text-xs text-surface-400 mt-0.5">{r.message}</p>}
-                  {r.calendarLink && (
-                    <a
-                      href={r.calendarLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-accent underline mt-0.5 inline-block"
-                    >
-                      View in Google Calendar
-                    </a>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Modal>
       </div>
     </AppShell>
   );

@@ -88,7 +88,7 @@ function SettingsContent() {
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{account.name ?? account.email}</p>
+                <p className="text-sm font-medium truncate">Connected to Google</p>
                 <p className="text-xs text-surface-400 truncate">{account.email}</p>
               </div>
               <span className="chip bg-success/10 text-success sm:ml-auto">Connected</span>
@@ -123,16 +123,19 @@ function SettingsContent() {
               <a href={connectUrl("/settings")} className="btn-secondary">
                 Switch account
               </a>
-              <Button variant="ghost" onClick={() => void disconnect()}>
+              <Button variant="ghost" className="!text-danger hover:!bg-danger/10" onClick={() => void disconnect()}>
                 Disconnect
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="space-y-1">
-              <p className="font-semibold">Disconnected</p>
-              <p className="text-sm text-surface-400">Connect to sync reviewed events.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-semibold">Disconnected</p>
+                <p className="text-sm text-surface-400">Connect to sync reviewed events.</p>
+              </div>
+              <span className="chip bg-surface-100 text-surface-400">Disconnected</span>
             </div>
             <a href={connectUrl("/settings")} className="btn-primary">
               Connect Google
@@ -163,10 +166,11 @@ function SettingsContent() {
         <div className="space-y-3 border-t border-surface-200 pt-4">
           <div className="space-y-1">
             <h3 className="font-semibold">Document language</h3>
-            <p className="text-sm text-surface-400">Helps interpret dates and event details.</p>
+            <p className="text-sm text-surface-400">Used when extracting dates and event details.</p>
           </div>
           <Segmented<"en" | "ms">
             ariaLabel="Document language"
+            variant="filled"
             value={settings.language}
             onChange={(language) => update({ language })}
             options={[
@@ -178,7 +182,7 @@ function SettingsContent() {
         <div className="space-y-3 border-t border-surface-200 pt-4">
           <div className="space-y-1">
             <h3 id="default-reminders-title" className="font-semibold">Default reminders</h3>
-            <p className="text-sm text-surface-400">Applied when adding events. Each event can override these.</p>
+            <p className="text-sm text-surface-400">Applied to scanned and manually added events.</p>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="default-reminders-title">
             {REMINDER_CHOICES.map((r) => {
@@ -187,10 +191,9 @@ function SettingsContent() {
                 <Button
                   key={r.minutes}
                   type="button"
-                  variant="secondary"
+                  variant={active ? "primary" : "secondary"}
                   onClick={() => toggleDefaultReminder(r.minutes)}
                   aria-pressed={active}
-                  className={cn(active && "border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft")}
                 >
                   {r.label}
                 </Button>

@@ -30,7 +30,7 @@ export function Dropzone({ docs, setDocs, onEdit, disabled }: DropzoneProps) {
         try {
           if (type === "application/pdf") {
             const pageDocs = await pdfToDocuments(file, (p, total) =>
-              setPdfProgress(`Converting ${file.name} — page ${p}/${total}`)
+              setPdfProgress(`Converting page ${p} of ${total}`)
             );
             if (pageDocs.length === 0) {
               push({ title: "Empty PDF", description: `${file.name} has no readable pages.`, variant: "warning" });
@@ -121,8 +121,13 @@ export function Dropzone({ docs, setDocs, onEdit, disabled }: DropzoneProps) {
       </div>
 
       {pdfProgress && (
-        <div className="break-words rounded-xl border border-surface-200 px-4 py-3 text-sm text-surface-400" role="status">
-          {pdfProgress}
+        <div
+          className="break-words rounded-xl border border-surface-200 px-4 py-3 text-sm"
+          role="status"
+          aria-live="polite"
+        >
+          <p className="font-semibold">Converting PDF</p>
+          <p className="text-sm text-surface-400">{pdfProgress}.</p>
         </div>
       )}
 

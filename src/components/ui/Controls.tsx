@@ -4,26 +4,13 @@ import { Segmented } from "@/components/ui/Segmented";
 import { useSettings, useGoogleSession } from "@/hooks/providers";
 import type { ThemeMode } from "@/types";
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+export function ThemeToggle() {
   const { settings, update } = useSettings();
-
-  if (compact) {
-    const next: ThemeMode = settings.theme === "dark" ? "light" : "dark";
-    return (
-      <button
-        onClick={() => update({ theme: next })}
-        className="btn-ghost"
-        aria-label={`Switch to ${next} mode`}
-        title={`Switch to ${next} mode`}
-      >
-        {next === "light" ? "Light mode" : "Dark mode"}
-      </button>
-    );
-  }
 
   return (
     <Segmented<ThemeMode>
       ariaLabel="Appearance"
+      variant="filled"
       value={settings.theme}
       onChange={(theme) => update({ theme })}
       options={[
@@ -46,7 +33,7 @@ export function GoogleConnectButton({
   if (account) return null;
   return (
     <a href={connectUrl(returnTo)} className={compact ? "btn-secondary" : "btn-primary"}>
-      Connect Google Calendar
+      {compact ? "Connect Google" : "Connect Google Calendar"}
     </a>
   );
 }

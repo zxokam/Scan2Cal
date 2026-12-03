@@ -126,22 +126,27 @@ export function ImageEditor({ doc, onClose, onSave }: ImageEditorProps) {
       className="sm:max-w-2xl"
       footer={
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="secondary" onClick={() => void applyRotate()} disabled={busy}>
-            Rotate 90°
-          </Button>
-          {crop && (
-            <Button variant="ghost" onClick={() => setCrop(null)} disabled={busy}>
-              Clear crop
+          {crop ? (
+            <Button variant="secondary" onClick={() => setCrop(null)} disabled={busy}>
+              Reset
+            </Button>
+          ) : (
+            <Button variant="secondary" disabled title="Drag on the image to select a crop area">
+              Crop
             </Button>
           )}
+          <Button variant="secondary" onClick={() => void applyRotate()} disabled={busy}>
+            Rotate
+          </Button>
           <Button onClick={() => void save()} disabled={busy} loading={busy}>
             Save changes
           </Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
         </div>
       }
     >
       {error && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
+      <p className="mb-3 text-sm text-surface-400">Crop the page to the rows with dates and times.</p>
       <div
         ref={imgWrapRef}
         className="relative select-none touch-none rounded-xl overflow-hidden bg-surface-100 cursor-crosshair"

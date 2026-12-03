@@ -92,17 +92,17 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
       className="sm:max-w-xl"
       footer={
         <>
-          {onDelete && (
-            <Button variant="ghost" onClick={() => { onDelete(draft.id); onClose(); }} className="mr-auto bg-danger/10 !text-danger hover:!bg-danger/15">
-              Delete event
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
           <Button onClick={() => onSave(draft)} disabled={missing.length > 0 && !draft.deadline}>
             Save changes
           </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          {onDelete && (
+            <Button variant="ghost" onClick={() => { onDelete(draft.id); onClose(); }} className="!text-danger hover:!bg-danger/10">
+              Delete event
+            </Button>
+          )}
         </>
       }
     >
@@ -120,8 +120,10 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
       />
 
       {missing.length > 0 && (
-        <p className="mb-4 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
-          Missing {missing.join(" and ")}. Review the source before saving.
+        <p className="mb-4 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn" role="alert">
+          {missing.includes("date")
+            ? "Date is missing. Review the source."
+            : "Start time is missing. Review the source."}
         </p>
       )}
 
@@ -136,30 +138,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               maxLength={160}
               onChange={(e) => set({ title: e.target.value })}
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label" htmlFor="ev-subject">Subject</label>
-              <input
-                id="ev-subject"
-                className="input"
-                value={draft.subject ?? ""}
-                maxLength={160}
-                placeholder="e.g. Mathematics"
-                onChange={(e) => set({ subject: e.target.value || undefined })}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="ev-code">Code</label>
-              <input
-                id="ev-code"
-                className="input"
-                value={draft.subjectCode ?? ""}
-                maxLength={40}
-                placeholder="e.g. MTH301"
-                onChange={(e) => set({ subjectCode: e.target.value || undefined })}
-              />
-            </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
@@ -202,16 +180,40 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               />
             </div>
           </div>
-          <div>
-            <label className="label" htmlFor="ev-location">Location</label>
-            <input
-              id="ev-location"
-              className="input"
-              value={draft.location ?? ""}
-              maxLength={200}
-              placeholder="e.g. Block C, Room 214"
-              onChange={(e) => set({ location: e.target.value || undefined })}
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="label" htmlFor="ev-location">Location</label>
+              <input
+                id="ev-location"
+                className="input"
+                value={draft.location ?? ""}
+                maxLength={200}
+                placeholder="e.g. Block C, Room 214"
+                onChange={(e) => set({ location: e.target.value || undefined })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="ev-subject">Subject</label>
+              <input
+                id="ev-subject"
+                className="input"
+                value={draft.subject ?? ""}
+                maxLength={160}
+                placeholder="Optional"
+                onChange={(e) => set({ subject: e.target.value || undefined })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="ev-code">Code</label>
+              <input
+                id="ev-code"
+                className="input"
+                value={draft.subjectCode ?? ""}
+                maxLength={40}
+                placeholder="Optional"
+                onChange={(e) => set({ subjectCode: e.target.value || undefined })}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -311,8 +313,8 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
 
       {tab === "recurrence" && (
         <div className="space-y-4">
-          <p className="text-sm text-surface-400 flex items-center gap-2">
-            Great for weekly classes — the event repeats until the semester end date you choose.
+          <p className="text-sm text-surface-400">
+            Set how often this event occurs.
           </p>
           <div>
             <span className="label">Repeats</span>
@@ -369,7 +371,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                 </div>
               )}
               <div>
-                <label className="label" htmlFor="ev-until">Repeats until (semester end)</label>
+                <label className="label" htmlFor="ev-until">Repeat until</label>
                 <input
                   id="ev-until"
                   type="date"
@@ -388,7 +390,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                 )}
               </div>
               <div>
-                <label className="label" htmlFor="ev-excluded">Excluded dates (semester break, holidays)</label>
+                <label className="label" htmlFor="ev-excluded">Exclude a date</label>
                 <input
                   id="ev-excluded"
                   type="date"
@@ -437,8 +439,8 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
 
       {tab === "reminders" && (
         <div className="space-y-4">
-          <p className="text-sm text-surface-400 flex items-center gap-2">
-            Uses Google Calendar's own notification system. Max {MAX_REMINDERS_PER_EVENT} per event.
+          <p className="text-sm text-surface-400">
+            Choose when your calendar should remind you.
           </p>
           <div className="grid grid-cols-2 gap-2">
             {REMINDER_CHOICES.map((r) => {
@@ -461,12 +463,12 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
             })}
           </div>
           <div>
-            <span className="label">Custom reminder</span>
+            <span className="label">Minutes before</span>
             <div className="flex gap-2">
               <input
                 className="input"
                 inputMode="numeric"
-                placeholder="Minutes before (e.g. 120)"
+                placeholder="Enter minutes"
                 value={customReminder}
                 onChange={(e) => setCustomReminder(e.target.value.replace(/[^0-9]/g, ""))}
                 onKeyDown={(e) => e.key === "Enter" && addCustomReminder()}

@@ -50,13 +50,13 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
       }
     } catch (err) {
       const name = (err as Error).name;
-      if (name === "NotAllowedError" || name === "SecurityError") {
-        setError("Camera access was blocked. Allow camera permission in your browser, or use Upload instead.");
-      } else if (name === "NotFoundError") {
-        setError("No camera was found on this device. Use Upload instead.");
-      } else {
-        setError("The camera could not be started. Use Upload instead.");
-      }
+    if (name === "NotAllowedError" || name === "SecurityError") {
+      setError("Camera access is off or your device has no available camera.");
+    } else if (name === "NotFoundError") {
+      setError("Camera access is off or your device has no available camera.");
+    } else {
+      setError("The camera could not be started.");
+    }
     }
   }, [facing, stopStream]);
 
@@ -102,13 +102,13 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
       className="sm:max-w-xl"
       footer={
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="secondary" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}>
-            Flip camera
-          </Button>
           <Button onClick={() => void capture()} disabled={!ready}>
             Capture photo
           </Button>
+          <Button variant="secondary" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}>
+            Flip camera
+          </Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
         </div>
       }
     >
@@ -117,6 +117,7 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
           <div className="space-y-1" role="status">
             <p className="font-semibold">Camera unavailable</p>
             <p className="text-sm text-surface-400">{error}</p>
+            <p className="text-sm text-surface-400">You can still choose an image or PDF from your device.</p>
           </div>
           <input
             ref={fileInputRef}
@@ -127,17 +128,24 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
             hidden
             onChange={(e) => void onFallbackFile(e.target.files)}
           />
-          <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
-            Take photo with system camera
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
+              Take photo with system camera
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#132043] sm:aspect-video">
           <video ref={videoRef} className="w-full h-full object-cover" playsInline muted aria-label="Camera preview" />
           {!ready && (
-            <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-medium text-white" role="status">
-              <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" aria-hidden />
-              Starting camera…
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white" role="status">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-accent">
+                <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" aria-hidden />
+              </span>
+              <p className="text-sm font-medium">Position the timetable inside the camera view.</p>
             </div>
           )}
           <div className="absolute inset-4 border-2 border-white/40 rounded-lg pointer-events-none" aria-hidden />
@@ -145,7 +153,7 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
       )}
       {!error && (
         <p className="mt-3 text-sm text-surface-400">
-          Hold the device steady and keep the document flat inside the frame.
+          Frame your document, then take a photo.
         </p>
       )}
     </Modal>

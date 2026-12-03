@@ -138,9 +138,12 @@ function HomeContent() {
             </p>
           </div>
           {account ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="chip bg-success/10 text-success">Connected</span>
               <a href="/api/auth/google?returnTo=%2Fhome" className="btn-secondary">Switch account</a>
-              <Button variant="ghost" onClick={() => void disconnect()}>Disconnect</Button>
+              <Button variant="ghost" className="!text-danger hover:!bg-danger/10" onClick={() => void disconnect()}>
+                Disconnect
+              </Button>
             </div>
           ) : (
             <GoogleConnectButton returnTo="/home" compact />
