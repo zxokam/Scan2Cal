@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { RotateCw, Crop, Check, Move } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { rotateImage, cropImage, loadImage } from "./imageProcessing";
@@ -123,12 +122,12 @@ export function ImageEditor({ doc, onClose, onSave }: ImageEditorProps) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Adjust image"
+      title="Edit document"
       className="sm:max-w-2xl"
       footer={
-        <>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="secondary" onClick={() => void applyRotate()} disabled={busy}>
-            <RotateCw className="w-4 h-4" aria-hidden />
             Rotate 90°
           </Button>
           {crop && (
@@ -137,13 +136,12 @@ export function ImageEditor({ doc, onClose, onSave }: ImageEditorProps) {
             </Button>
           )}
           <Button onClick={() => void save()} disabled={busy} loading={busy}>
-            <Check className="w-4 h-4" aria-hidden />
-            Save
+            Save changes
           </Button>
-        </>
+        </div>
       }
     >
-      {error && <p className="text-sm text-danger mb-3">{error}</p>}
+      {error && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
       <div
         ref={imgWrapRef}
         className="relative select-none touch-none rounded-xl overflow-hidden bg-surface-100 cursor-crosshair"
@@ -194,19 +192,9 @@ export function ImageEditor({ doc, onClose, onSave }: ImageEditorProps) {
           </>
         )}
       </div>
-      <p className="text-xs text-surface-400 mt-3 flex items-center gap-1.5">
-        {crop ? (
-          <>
-            <Crop className="w-3.5 h-3.5" aria-hidden />
-            Crop selected — drag again or press Clear crop to start over.
-          </>
-        ) : (
-          <>
-            <Move className="w-3.5 h-3.5" aria-hidden />
-            Drag on the image to select a crop area (optional). Rotate fixes sideways photos.
-          </>
-        )}
-        <span className={cn("ml-auto", naturalSize.w < 500 && "text-warn")}>
+      <p className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-surface-400">
+        <span>{crop ? "Crop selected. Choose Clear crop to start over." : "Drag on the image to select a crop area."}</span>
+        <span className={cn(naturalSize.w < 500 && "text-warn")}>
           {naturalSize.w > 1 ? `${naturalSize.w}×${naturalSize.h}px` : ""}
         </span>
       </p>

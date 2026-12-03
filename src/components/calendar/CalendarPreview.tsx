@@ -32,7 +32,7 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
         const [d, t] = e.deadline.split("T");
         out.push({
           id: `${e.id}-d`,
-          title: `⏰ ${e.title}`,
+          title: `Due: ${e.title}`,
           date: d + (t ? `T${t}:00` : ""),
           color: color ?? "#d97706",
           extendedProps: { original: e },
@@ -66,7 +66,7 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
   }, [events]);
 
   return (
-    <div className="card p-3 sm:p-4">
+    <div className="min-w-0 [&_.fc-toolbar]:flex-wrap [&_.fc-toolbar]:gap-2 [&_.fc-scrollgrid]:overflow-hidden [&_.fc-scrollgrid]:rounded-lg">
       <FullCalendar
         plugins={[dayGridPlugin, interactionPlugin]}
         initialView="dayGridMonth"
@@ -77,7 +77,11 @@ export function CalendarPreview({ events, onEventClick }: CalendarPreviewProps) 
         }}
         height="auto"
         fixedWeekCount={false}
-        headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
+        headerToolbar={{ start: "title", end: "prev today next" }}
+        buttonIcons={false}
+        buttonText={{ prev: "Previous", today: "Today", next: "Next" }}
+        firstDay={1}
+        eventInteractive={Boolean(onEventClick)}
         dayMaxEventRows={3}
         eventDisplay="block"
         timeZone="local"

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { UploadCloud, FileImage, FileText, Crop, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { ScanGlyph } from "@/components/ui/ScanGlyph";
 import { fileToDocument, pdfToDocuments } from "./imageProcessing";
 import { formatBytes, cn } from "@/utils/misc";
 import { MAX_IMAGES_PER_SCAN } from "@/config";
@@ -72,38 +72,47 @@ export function Dropzone({ docs, setDocs, onEdit, disabled }: DropzoneProps) {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div
-        role="button"
-        tabIndex={0}
-        aria-label="Upload documents (images or PDF)"
-        onClick={() => !disabled && inputRef.current?.click()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
-        }}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragOver(true);
+          if (!disabled) setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         className={cn(
-          "rounded-2xl border-2 border-dashed p-8 text-center transition-colors cursor-pointer",
-          dragOver ? "border-accent bg-accent-soft" : "border-surface-300 hover:border-surface-400 hover:bg-surface-100",
-          disabled && "opacity-50 pointer-events-none"
+          "flex flex-col items-center gap-3 rounded-xl border px-4 py-8 text-center motion-safe:transition-colors sm:py-10",
+          dragOver ? "border-accent bg-accent-soft" : "border-surface-200 bg-surface-100"
         )}
       >
-        <UploadCloud className="w-10 h-10 mx-auto text-surface-400 mb-3" aria-hidden />
-        <p className="text-sm font-medium">Drag &amp; drop, or click to upload</p>
-        <p className="text-xs text-surface-400 mt-1">
-          JPG, PNG, WEBP or PDF · up to {MAX_IMAGES_PER_SCAN} pages per scan
-        </p>
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-on-accent">
+          <ScanGlyph />
+        </div>
+        <div className="space-y-1">
+          <p className="text-base font-semibold">
+            <span className="sm:hidden">Add documents</span>
+            <span className="hidden sm:inline">Drop documents here</span>
+          </p>
+          <p id="accepted-documents" className="text-sm text-surface-400">
+            JPG, PNG, WEBP, or PDF · Up to {MAX_IMAGES_PER_SCAN} pages
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          aria-describedby="accepted-documents"
+          onClick={() => inputRef.current?.click()}
+        >
+          Browse files
+        </Button>
         <input
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf"
           multiple
-          className="sr-only"
+          hidden
+          disabled={disabled}
           onChange={(e) => {
             void accept(Array.from(e.target.files ?? []));
             e.target.value = "";
@@ -112,40 +121,42 @@ export function Dropzone({ docs, setDocs, onEdit, disabled }: DropzoneProps) {
       </div>
 
       {pdfProgress && (
-        <div className="card p-3 flex items-center gap-3 text-sm">
-          <span className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" aria-hidden />
+        <div className="break-words rounded-xl border border-surface-200 px-4 py-3 text-sm text-surface-400" role="status">
           {pdfProgress}
         </div>
       )}
 
       {docs.length > 0 && (
-        <ul className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Documents ready to scan">
+        <ul className="divide-y divide-surface-200" aria-label="Documents ready to scan">
           {docs.map((d) => (
-            <li key={d.id} className="card p-2 group relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={d.dataUrl}
-                alt={d.name}
-                className="w-full h-24 object-cover rounded-lg bg-surface-100"
-              />
-              <p className="text-[11px] text-surface-400 mt-1.5 truncate pr-12" title={d.name}>
-                {d.name}
-              </p>
-              <div className="absolute top-1.5 right-1.5 flex gap-1">
-                <button
+            <li key={d.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={d.dataUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-surface-200 bg-surface-100 object-cover" />
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold">{d.name}</p>
+                  <p className="text-xs text-surface-400">{formatBytes(d.sizeBytes)}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={disabled}
                   onClick={() => onEdit(d)}
-                  className="p-1.5 rounded-lg bg-black/45 text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                  aria-label={`Crop and rotate ${d.name}`}
+                  aria-label={`Edit ${d.name}`}
                 >
-                  <Crop className="w-3.5 h-3.5" aria-hidden />
-                </button>
-                <button
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={disabled}
                   onClick={() => setDocs(docs.filter((x) => x.id !== d.id))}
-                  className="p-1.5 rounded-lg bg-black/45 text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                   aria-label={`Remove ${d.name}`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden />
-                </button>
+                  Remove
+                </Button>
               </div>
             </li>
           ))}
@@ -153,13 +164,12 @@ export function Dropzone({ docs, setDocs, onEdit, disabled }: DropzoneProps) {
       )}
 
       {docs.length > 0 && (
-        <div className="flex justify-between items-center text-xs text-surface-400">
+        <div className="flex flex-wrap justify-between items-center gap-2 border-t border-surface-200 pt-3 text-sm text-surface-400">
           <span>
             {docs.length} page{docs.length > 1 ? "s" : ""} · {formatBytes(docs.reduce((s, d) => s + d.sizeBytes, 0))}
           </span>
-          <Button variant="ghost" size="sm" onClick={() => setDocs([])}>
-            <Trash2 className="w-3.5 h-3.5" aria-hidden />
-            Clear all
+          <Button type="button" variant="ghost" disabled={disabled} onClick={() => setDocs([])}>
+            Clear files
           </Button>
         </div>
       )}

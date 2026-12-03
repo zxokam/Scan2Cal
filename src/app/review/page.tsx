@@ -3,15 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  CalendarCheck,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Download,
-  ExternalLink,
-  Plus,
-} from "lucide-react";
 import { AppShell } from "@/components/navigation/AppShell";
 import { EventCard } from "@/components/calendar/EventCard";
 import { EventEditModal } from "@/components/calendar/EventEditModal";
@@ -31,7 +22,7 @@ const CalendarPreview = dynamic(
   () => import("@/components/calendar/CalendarPreview").then((m) => m.CalendarPreview),
   {
     ssr: false,
-    loading: () => <div className="card p-4"><Skeleton className="h-72" /></div>,
+    loading: () => <Skeleton className="h-72" />,
   }
 );
 
@@ -214,256 +205,253 @@ export default function ReviewPage() {
     window.open("https://calendar.google.com/calendar/u/0/r", "_blank", "noopener,noreferrer");
   };
 
-  if (!hydrated) {
-    return (
-      <AppShell>
-        <div className="max-w-2xl mx-auto px-4 pt-8 space-y-3">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-      </AppShell>
-    );
-  }
-
-  if (events.length === 0) {
-    return (
-      <AppShell>
-        <div className="max-w-md mx-auto px-4 pt-16 pb-8 text-center space-y-4">
-          <CalendarCheck className="w-12 h-12 mx-auto text-surface-300" aria-hidden />
-          <h1 className="text-xl font-bold">No events to review</h1>
-          <p className="text-sm text-surface-400">
-            Scan a document first — detected events will show up here for review.
-          </p>
-          <Link href="/scan" className="btn-primary inline-flex">
-            <Plus className="w-4 h-4" aria-hidden />
-            Start a scan
-          </Link>
-        </div>
-      </AppShell>
-    );
-  }
+  const allSelected = selected.length > 0 && selected.length === events.length;
+  const selectionSummary = [
+    `${selected.length} of ${events.length} selected`,
+    conflicts.length > 0 ? `${conflicts.length} conflict${conflicts.length > 1 ? "s" : ""}` : "",
+    duplicateIds.size > 0 ? `${duplicateIds.size} possible duplicate${duplicateIds.size > 1 ? "s" : ""}` : "",
+    `${syncableCount} ready to sync`,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-4 space-y-5">
-      <header className="flex items-center gap-3 justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Review events</h1>
-          <p className="text-sm text-surface-400">
-            {selected.length} of {events.length} selected · {conflicts.length > 0 && `${conflicts.length} conflict${conflicts.length > 1 ? "s" : ""} · `}
-            {duplicateIds.size > 0 && `${duplicateIds.size} possible duplicate${duplicateIds.size > 1 ? "s" : ""} · `}
-            {syncableCount} ready to sync
+    <AppShell>
+      <div className="page-wrap space-y-6 sm:space-y-8">
+        <header className="space-y-2">
+          <h1 className="page-title">{showPreview && events.length > 0 ? "Calendar preview" : "Review events"}</h1>
+          <p className="max-w-xl text-base text-surface-400">
+            Check the details and choose what goes into your calendar.
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={addBlankEvent} aria-label="Add event manually">
-            <Plus className="w-4 h-4" aria-hidden />
-            Add
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setShowPreview((v) => !v)}>
-            {showPreview ? "List" : "Calendar"}
-          </Button>
-        </div>
-      </header>
+        </header>
 
-      <div className="flex items-center justify-between card px-4 py-2.5">
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            className="w-4 h-4 accent-[var(--accent)]"
-            checked={selected.length === events.length}
-            ref={(el) => {
-              if (el) el.indeterminate = selected.length > 0 && selected.length < events.length;
-            }}
-            onChange={() =>
-              updateEvents((prev) => {
-                const allOn = prev.every((e) => e.selected);
-                return prev.map((e) => ({ ...e, selected: !allOn }));
-              })
-            }
-            aria-label="Select all events"
-          />
-          Select all
-        </label>
-        <Button variant="ghost" size="sm" onClick={clearAll}>
-          Clear scan
-        </Button>
-      </div>
+        {!hydrated ? (
+          <section className="card space-y-4 p-5 sm:p-6" role="status" aria-label="Loading events">
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+          </section>
+        ) : events.length === 0 ? (
+          <section className="card space-y-3 p-5 sm:p-6">
+            <h2 className="text-xl font-semibold tracking-tight">No events to review</h2>
+            <p className="text-sm text-surface-400">Scan a document to start building your calendar.</p>
+            <Link href="/scan" className="btn-primary">Scan a document</Link>
+          </section>
+        ) : (
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+            <section className="card min-w-0 p-4 sm:p-6" aria-labelledby="review-events-heading">
+              <h2 id="review-events-heading" className={showPreview ? "sr-only" : "text-lg font-semibold"}>
+                {showPreview ? "Calendar view" : "Extracted events"}
+              </h2>
+              <p className="mt-1 text-sm text-surface-400" aria-live="polite">{selectionSummary}</p>
 
-      {showPreview ? (
-        <CalendarPreview events={events} onEventClick={(e) => setEditing(e)} />
-      ) : (
-        <ul className="space-y-3">
-          {events.map((e) => (
-            <EventCard
-              key={e.id}
-              event={e}
-              duplicate={duplicateIds.has(e.id)}
-              conflict={conflictIds.has(e.id)}
-              onToggle={() => updateEvents((prev) => prev.map((x) => (x.id === e.id ? { ...x, selected: !x.selected } : x)))}
-              onEdit={() => setEditing(e)}
-              onAddSimilar={() => {
-                const copy = { ...e, id: uid("copy-"), selected: true, uncertainFields: [] };
-                updateEvents((prev) => [...prev, copy]);
-              }}
-            />
-          ))}
-        </ul>
-      )}
+              <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Review view">
+                <Button
+                  variant={showPreview ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={!showPreview}
+                  className={!showPreview ? "bg-accent-soft !text-accent" : undefined}
+                  onClick={() => setShowPreview(false)}
+                >
+                  List
+                </Button>
+                <Button
+                  variant={showPreview ? "ghost" : "secondary"}
+                  size="sm"
+                  aria-pressed={showPreview}
+                  className={showPreview ? "bg-accent-soft !text-accent" : undefined}
+                  onClick={() => setShowPreview(true)}
+                >
+                  Calendar
+                </Button>
+              </div>
 
-      {/* Sync section */}
-      <section className="card p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">Sync to Google Calendar</p>
-          {account ? (
-            <span className="text-xs text-surface-400">{account.email}</span>
-          ) : (
-            <a href={connectUrl("/review")} className="text-xs text-accent underline">
-              Connect Google first
-            </a>
+              <div className="my-4 flex flex-wrap items-center gap-2">
+                <label className="btn-secondary min-h-11 cursor-pointer gap-2 px-3 text-xs focus-within:ring-2 focus-within:ring-accent">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 accent-[var(--accent)]"
+                    checked={allSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = selected.length > 0 && !allSelected;
+                    }}
+                    onChange={() =>
+                      updateEvents((prev) => {
+                        const allOn = prev.every((e) => e.selected);
+                        return prev.map((e) => ({ ...e, selected: !allOn }));
+                      })
+                    }
+                  />
+                  {allSelected ? "Deselect all" : "Select all"}
+                </label>
+                <Button variant="ghost" size="sm" className="bg-accent-soft !text-accent" onClick={addBlankEvent}>
+                  Add event
+                </Button>
+                <Button variant="ghost" size="sm" className="bg-danger/10 !text-danger hover:!bg-danger/15" onClick={clearAll}>
+                  Clear scan
+                </Button>
+              </div>
+
+              {showPreview ? (
+                <CalendarPreview events={events} onEventClick={setEditing} />
+              ) : (
+                <ul className="divide-y divide-surface-200 border-t border-surface-200">
+                  {events.map((e) => (
+                    <EventCard
+                      key={e.id}
+                      event={e}
+                      duplicate={duplicateIds.has(e.id)}
+                      conflict={conflictIds.has(e.id)}
+                      onToggle={() => updateEvents((prev) => prev.map((x) => (x.id === e.id ? { ...x, selected: !x.selected } : x)))}
+                      onEdit={() => setEditing(e)}
+                      onAddSimilar={() => {
+                        const copy = { ...e, id: uid("copy-"), selected: true, uncertainFields: [] };
+                        updateEvents((prev) => [...prev, copy]);
+                      }}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card space-y-4 p-4 shadow-sm sm:p-6" aria-labelledby="calendar-destination-heading">
+              <div className="space-y-1">
+                <h2 id="calendar-destination-heading" className="text-lg font-semibold">Google Calendar</h2>
+                <p className="break-words text-sm text-surface-400">
+                  {account ? account.email : "Connect Google to save directly to your calendar."}
+                </p>
+              </div>
+
+              {account && (
+                <div>
+                  <label className="label" htmlFor="calendar-select">Destination calendar</label>
+                  {calendars === null ? (
+                    <Skeleton className="h-10" />
+                  ) : calendars.length > 0 ? (
+                    <select
+                      id="calendar-select"
+                      className="input"
+                      value={calendarId}
+                      onChange={(e) => setCalendarId(e.target.value)}
+                    >
+                      {calendars.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.summary}
+                          {c.primary ? " (primary)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-sm text-surface-400">No writable calendars available.</p>
+                  )}
+                </div>
+              )}
+
+              {conflicts.length > 0 && (
+                <p className="rounded-lg bg-warn/10 p-3 text-xs text-warn">
+                  {conflicts.length} overlapping slot{conflicts.length > 1 ? "s" : ""} in your selection.
+                  You can still sync the highlighted events.
+                </p>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <Button
+                  className="w-full"
+                  onClick={() => void runSync()}
+                  loading={syncing}
+                  disabled={syncing}
+                >
+                  {syncing
+                    ? "Syncing…"
+                    : account
+                      ? anyFailed
+                        ? `Retry ${remaining.length} event${remaining.length === 1 ? "" : "s"}`
+                        : `Sync ${syncableCount} event${syncableCount === 1 ? "" : "s"}`
+                      : "Connect & sync"}
+                </Button>
+                <Button className="w-full" variant="secondary" onClick={() => exportIcs()}>
+                  Export .ics
+                </Button>
+              </div>
+              <p className="text-xs text-surface-400">Works with calendar apps that support .ics.</p>
+            </section>
+          </div>
+        )}
+
+        <EventEditModal
+          event={editing}
+          onClose={() => setEditing(null)}
+          onSave={(next) => {
+            updateEvent(next);
+            setEditing(null);
+          }}
+          onDelete={deleteEvent}
+        />
+
+        {/* Sync results — stays open until the user dismisses it; a new sync
+            run replaces the results in place instead of closing/reopening. */}
+        <Modal
+          open={syncResults !== null}
+          onClose={() => setSyncResults(null)}
+          title="Sync results"
+          footer={
+            <>
+              {anyFailed && remaining.length > 0 && (
+                <Button variant="secondary" onClick={() => void runSync()}>
+                  Retry failed
+                </Button>
+              )}
+              {remaining.length > 0 && (
+                <Button variant="secondary" onClick={() => exportIcs(remaining)}>
+                  Export remaining
+                </Button>
+              )}
+              <Button onClick={openGoogleCalendar}>
+                Open Google Calendar
+              </Button>
+            </>
+          }
+        >
+          {syncResults !== null && (
+            <p className="text-sm mb-3">
+              {summary.ok} added{summary.duplicates > 0 ? `, ${summary.duplicates} already in calendar` : ""}
+              {summary.failed > 0 ? `, ${summary.failed} failed` : ""}.
+              {summary.failed > 0 && " Failed events stay selected — retry or export them below."}
+            </p>
           )}
-        </div>
-
-        {account && (
-          <div>
-            <label className="label" htmlFor="calendar-select">Destination calendar</label>
-            {calendars === null ? (
-              <Skeleton className="h-10" />
-            ) : (
-              <select
-                id="calendar-select"
-                className="input"
-                value={calendarId}
-                onChange={(e) => setCalendarId(e.target.value)}
-              >
-                {calendars.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.summary}
-                    {c.primary ? " (primary)" : ""}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        )}
-
-        {conflicts.length > 0 && (
-          <div className="flex gap-2 text-xs text-warn bg-warn/10 rounded-xl p-3">
-            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
-            <span>
-              {conflicts.length} overlapping slot{conflicts.length > 1 ? "s" : ""} in your selection.
-              Check the highlighted events — you can still sync them.
-            </span>
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button
-            className="flex-1"
-            size="lg"
-            onClick={() => void runSync()}
-            loading={syncing}
-            disabled={syncing}
-            aria-label={account ? `Sync ${syncableCount} events to Google Calendar` : "Connect Google and sync"}
-          >
-            <CalendarCheck className="w-5 h-5" aria-hidden />
-            {account
-              ? anyFailed
-                ? `Retry ${remaining.length} event${remaining.length === 1 ? "" : "s"}`
-                : `Sync ${syncableCount} event${syncableCount === 1 ? "" : "s"}`
-              : "Connect & Sync"}
-          </Button>
-          <Button variant="secondary" size="lg" onClick={() => exportIcs()}>
-            <Download className="w-5 h-5" aria-hidden />
-            Export ICS
-          </Button>
-        </div>
-        <p className="text-xs text-surface-400">
-          Nothing is added to your calendar until you press sync. ICS files work with Google,
-          Apple and Outlook calendars too.
-        </p>
-      </section>
-
-      <EventEditModal
-        event={editing}
-        onClose={() => setEditing(null)}
-        onSave={(next) => {
-          updateEvent(next);
-          setEditing(null);
-        }}
-        onDelete={deleteEvent}
-      />
-
-      {/* Sync results — stays open until the user dismisses it; a new sync
-          run replaces the results in place instead of closing/reopening. */}
-      <Modal
-        open={syncResults !== null}
-        onClose={() => setSyncResults(null)}
-        title="Sync results"
-        footer={
-          <>
-            {anyFailed && remaining.length > 0 && (
-              <Button variant="secondary" onClick={() => void runSync()}>
-                <CalendarCheck className="w-4 h-4" aria-hidden />
-                Retry failed
-              </Button>
-            )}
-            {remaining.length > 0 && (
-              <Button variant="secondary" onClick={() => exportIcs(remaining)}>
-                <Download className="w-4 h-4" aria-hidden />
-                Export remaining
-              </Button>
-            )}
-            <Button onClick={openGoogleCalendar}>
-              <ExternalLink className="w-4 h-4" aria-hidden />
-              Open Google Calendar
-            </Button>
-          </>
-        }
-      >
-        {syncResults !== null && (
-          <p className="text-sm mb-3">
-            {summary.ok} added{summary.duplicates > 0 ? `, ${summary.duplicates} already in calendar` : ""}
-            {summary.failed > 0 ? `, ${summary.failed} failed` : ""}.
-            {summary.failed > 0 && " Failed events stay selected — retry or export them below."}
-          </p>
-        )}
-        {syncWarnings.length > 0 && (
-          <ul className="space-y-1.5 mb-4">
-            {syncWarnings.map((w, i) => (
-              <li key={i} className="text-xs text-warn flex gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                {w}
+          {syncWarnings.length > 0 && (
+            <ul className="space-y-1.5 mb-4">
+              {syncWarnings.map((w, i) => (
+                <li key={i} className="text-xs text-warn flex gap-1.5">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="space-y-2">
+            {(syncResults ?? []).map((r) => (
+              <li key={r.eventId} className="flex flex-wrap items-start gap-2.5 text-sm card p-3">
+                {r.status === "success" && <span className="chip bg-success/10 text-success">Added</span>}
+                {r.status === "error" && <span className="chip bg-danger/10 text-danger">Failed</span>}
+                {r.status === "duplicate" && <span className="chip bg-warn/10 text-warn">Duplicate</span>}
+                {r.status === "conflict" && <span className="chip bg-warn/10 text-warn">Overlap</span>}
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-medium">{r.title}</p>
+                  {r.message && <p className="text-xs text-surface-400 mt-0.5">{r.message}</p>}
+                  {r.calendarLink && (
+                    <a
+                      href={r.calendarLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-accent underline mt-0.5 inline-block"
+                    >
+                      View in Google Calendar
+                    </a>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
-        )}
-        <ul className="space-y-2">
-          {(syncResults ?? []).map((r) => (
-            <li key={r.eventId} className="flex items-start gap-2.5 text-sm card p-3">
-              {r.status === "success" && <CheckCircle2 className="w-5 h-5 text-success shrink-0" aria-hidden />}
-              {r.status === "error" && <XCircle className="w-5 h-5 text-danger shrink-0" aria-hidden />}
-              {(r.status === "duplicate" || r.status === "conflict") && (
-                <AlertTriangle className="w-5 h-5 text-warn shrink-0" aria-hidden />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-medium truncate">{r.title}</p>
-                {r.message && <p className="text-xs text-surface-400 mt-0.5">{r.message}</p>}
-                {r.calendarLink && (
-                  <a
-                    href={r.calendarLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-accent underline mt-0.5 inline-block"
-                  >
-                    View in Google Calendar
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Modal>
-    </div>
+        </Modal>
+      </div>
+    </AppShell>
   );
 }

@@ -3,18 +3,60 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Camera, Upload, CalendarCheck, Zap, ShieldCheck, Sparkles, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/navigation/AppShell";
 import { Button } from "@/components/ui/Button";
 import { GoogleConnectButton } from "@/components/ui/Controls";
+import { ScanGlyph } from "@/components/ui/ScanGlyph";
 import { useGoogleSession, useToast } from "@/hooks/providers";
 import { useScanWorkflow } from "@/hooks/useScanWorkflow";
 
-const FEATURES = [
-  { icon: Zap, title: "Smart extraction", desc: "Dates, times, locations and organisers pulled straight from your documents." },
-  { icon: CalendarCheck, title: "Recurring classes", desc: "Upload a semester timetable and generate weekly recurring events." },
-  { icon: ShieldCheck, title: "You stay in control", desc: "Review and edit every event before anything touches your calendar." },
+const STEPS = [
+  { title: "Scan", description: "Use your camera or choose an image or PDF." },
+  { title: "Review", description: "Check dates, times, and any details that need attention." },
+  { title: "Save", description: "Sync to Google Calendar or export an .ics file." },
 ];
+
+const EXAMPLE_EVENTS = [
+  { day: "07", title: "Human–Computer Interaction", time: "Mon · 9:00–11:00 AM" },
+  { day: "09", title: "Database Systems", time: "Wed · 2:00–4:00 PM" },
+];
+
+function CalendarExample() {
+  return (
+    <figure className="home-preview min-w-0 rounded-2xl p-5 md:p-6">
+      <figcaption className="mb-4">
+        <div className="mb-3 flex flex-wrap justify-between gap-2 text-xs font-medium">
+          <span className="text-[#c3d0f0]">EXAMPLE · WEEK 01</span>
+          <span>4 events found</span>
+        </div>
+        <p className="text-2xl font-semibold tracking-tight">Semester timetable</p>
+      </figcaption>
+
+      <div className="rounded-xl bg-surface-50 p-3 text-[color:var(--ink)] sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13px] font-semibold">Extracted events</p>
+          <span className="rounded-lg bg-[var(--success-soft)] px-2 py-1 text-xs font-medium text-success">
+            Ready to review
+          </span>
+        </div>
+        <ul className="divide-y divide-surface-200">
+          {EXAMPLE_EVENTS.map(({ day, title, time }) => (
+            <li key={day} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="grid min-w-[54px] place-items-center rounded-lg bg-accent-soft p-2">
+                <span className="text-[17px] font-semibold text-accent">{day}</span>
+                <span className="text-xs font-medium text-surface-400">SEP</span>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <p className="text-[17px] font-semibold leading-snug">{title}</p>
+                <p className="text-sm text-surface-400">{time}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </figure>
+  );
+}
 
 function HomeContent() {
   const router = useRouter();
@@ -46,108 +88,64 @@ function HomeContent() {
   const selectedCount = events.filter((e) => e.selected).length;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-4 space-y-8">
-      {/* Hero */}
-      <section className="text-center space-y-4 animate-fade-up">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/assets/logos/logo-mark.svg"
-          alt="Scan2Cal logo"
-          width={64}
-          height={64}
-          className="mx-auto w-16 h-16"
-        />
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Scan It. Schedule It.</h1>
-        <p className="text-surface-400 text-base sm:text-lg max-w-xl mx-auto">
-          Turn timetables, deadlines and documents into calendar events in seconds.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-          <Button size="lg" onClick={() => router.push("/scan?mode=camera")}>
-            <Camera className="w-5 h-5" aria-hidden />
-            Scan with Camera
-          </Button>
-          <Button size="lg" variant="secondary" onClick={() => router.push("/scan")}>
-            <Upload className="w-5 h-5" aria-hidden />
-            Upload Document
-          </Button>
+    <div className="page-wrap space-y-6 md:space-y-8">
+      <section className="grid items-center gap-6 rounded-[20px] bg-accent-soft p-5 md:grid-cols-2 md:p-7 lg:gap-12 lg:p-12">
+        <div className="min-w-0 space-y-5">
+          <span className="inline-flex rounded-xl bg-[#1d50d6] p-2">
+            <ScanGlyph />
+          </span>
+          <h1 className="home-title">From paper<br />to calendar.</h1>
+          <p className="max-w-md text-base leading-6 text-surface-400">
+            Turn timetables, posters, and PDFs into calendar events you can check and edit before saving.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/scan" className="btn-primary">Upload a document</Link>
+            <Link href="/scan?mode=camera" className="btn-secondary">Use camera</Link>
+          </div>
         </div>
-
-        {selectedCount > 0 && (
-          <div className="pt-2">
-            <Link
-              href="/review"
-              className="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
-            >
-              Continue with {selectedCount} reviewed event{selectedCount > 1 ? "s" : ""} →
-            </Link>
-          </div>
-        )}
+        <CalendarExample />
       </section>
 
-      {/* Google status card */}
-      <section className="card p-5 flex flex-col sm:flex-row items-center gap-4 animate-fade-up" style={{ animationDelay: "60ms" }}>
-        <div className="flex-1 text-center sm:text-left">
-          <p className="text-sm font-medium">Google Calendar</p>
-          {loading ? (
-            <p className="text-sm text-surface-400 mt-0.5">Checking connection…</p>
-          ) : account ? (
-            <p className="text-sm text-surface-400 mt-0.5 flex items-center gap-1.5 justify-center sm:justify-start">
-              <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden />
-              Connected as {account.email}
+      {selectedCount > 0 && (
+        <section className="card flex flex-wrap items-center justify-between gap-4 p-5 md:p-6">
+          <div>
+            <h2 className="text-[17px] font-semibold">Continue your review</h2>
+            <p className="text-sm text-surface-400">
+              {selectedCount} selected event{selectedCount === 1 ? "" : "s"}
             </p>
-          ) : (
-            <p className="text-sm text-surface-400 mt-0.5">
-              Connect to save scanned events straight to your calendar.
-            </p>
-          )}
-        </div>
-        {account ? (
-          <div className="flex gap-2">
-            <a href="/api/auth/google?returnTo=%2Fhome" className="btn-secondary text-xs">
-              Switch account
-            </a>
-            <Button variant="ghost" size="sm" onClick={() => void disconnect()}>
-              Disconnect
-            </Button>
           </div>
-        ) : (
-          <GoogleConnectButton returnTo="/home" />
-        )}
-      </section>
+          <Link href="/review" className="btn-primary">Continue review</Link>
+        </section>
+      )}
 
-      {/* Features */}
-      <section className="grid sm:grid-cols-3 gap-3 animate-fade-up" style={{ animationDelay: "120ms" }}>
-        {FEATURES.map((f) => (
-          <div key={f.title} className="card p-4">
-            <f.icon className="w-5 h-5 text-accent mb-2" aria-hidden />
-            <p className="text-sm font-medium">{f.title}</p>
-            <p className="text-xs text-surface-400 mt-1 leading-relaxed">{f.desc}</p>
-          </div>
-        ))}
-      </section>
-
-      {/* How it works */}
-      <section className="card p-5 animate-fade-up" style={{ animationDelay: "180ms" }}>
-        <p className="text-sm font-semibold mb-4 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-accent" aria-hidden />
-          How it works
-        </p>
-        <ol className="space-y-3 text-sm text-surface-400">
-          {[
-            "Snap a photo of your timetable, deadline list or event poster — or upload images and PDFs.",
-            "AI reads the document and extracts every date, time, venue and organiser.",
-            "Review, edit and pick the events you want.",
-            "Sync them into your Google Calendar — or export an ICS file instead.",
-          ].map((step, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="w-5 h-5 rounded-full bg-accent-soft text-accent text-[11px] font-bold flex items-center justify-center shrink-0">
-                {i + 1}
-              </span>
-              <span>{step}</span>
+      <section className="card space-y-5 p-5 md:p-6">
+        <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
+        <ol className="grid gap-4 sm:grid-cols-3 sm:gap-6">
+          {STEPS.map(({ title, description }) => (
+            <li key={title}>
+              <h3 className="text-[17px] font-semibold">{title}</h3>
+              <p className="mt-2 text-sm text-surface-400">{description}</p>
             </li>
           ))}
         </ol>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-surface-200 pt-5">
+          <div className="min-w-0">
+            <h3 className="text-[17px] font-semibold">Google Calendar</h3>
+            <p className="mt-1 break-words text-sm text-surface-400" role="status">
+              {loading ? "Checking connection…" : account
+                ? `Connected as ${account.email}`
+                : "Connect when you’re ready to sync."}
+            </p>
+          </div>
+          {account ? (
+            <div className="flex flex-wrap gap-2">
+              <a href="/api/auth/google?returnTo=%2Fhome" className="btn-secondary">Switch account</a>
+              <Button variant="ghost" onClick={() => void disconnect()}>Disconnect</Button>
+            </div>
+          ) : (
+            <GoogleConnectButton returnTo="/home" compact />
+          )}
+        </div>
       </section>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ScanLine, Sparkles, ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { AppShell } from "@/components/navigation/AppShell";
 import { Dropzone } from "@/components/scanner/Dropzone";
 import { CameraCapture } from "@/components/scanner/CameraCapture";
@@ -106,28 +106,21 @@ function ScanContent() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-4 space-y-6">
-      <header className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center">
-          <ScanLine className="w-5 h-5" aria-hidden />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold">Scan a document</h1>
-          <p className="text-sm text-surface-400">Timetables, exam schedules, posters, PDFs — even handwriting.</p>
-        </div>
+    <div className="page-wrap space-y-6 sm:space-y-8">
+      <header className="space-y-2">
+        <h1 className="page-title">Scan a document</h1>
+        <p className="text-surface-400">Timetables, exam schedules, posters, and PDFs.</p>
       </header>
 
-      <section className="card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button className="flex-1" onClick={() => setCameraOpen(true)} disabled={scanning}>
-            <CameraCaptureIcon />
-            Scan with Camera
+      <section className="card p-4 sm:p-6 space-y-4" aria-labelledby="add-document-title">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 id="add-document-title" className="text-lg font-semibold">Add your document</h2>
+            <p className="text-sm text-surface-400">Use a clear photo or a PDF.</p>
+          </div>
+          <Button variant="secondary" onClick={() => setCameraOpen(true)} disabled={scanning}>
+            Use camera
           </Button>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-surface-400" aria-hidden>
-          <span className="flex-1 border-t border-surface-200" />
-          or
-          <span className="flex-1 border-t border-surface-200" />
         </div>
         <Dropzone
           docs={docs}
@@ -138,14 +131,12 @@ function ScanContent() {
       </section>
 
       {scanning && (
-        <section className="card p-6 space-y-4" role="status" aria-live="polite">
-          <div className="flex items-center gap-3">
-            <Sparkles className="w-5 h-5 text-accent animate-pulse" aria-hidden />
-            <p className="text-sm font-medium">{STAGES[stage]}</p>
-          </div>
+        <section className="card p-4 sm:p-6 space-y-4" aria-labelledby="analysis-title">
+          <h2 id="analysis-title" className="text-lg font-semibold">Analysing your document</h2>
+          <p className="text-sm text-surface-400" role="status">{STAGES[stage]}</p>
           <div className="h-1.5 rounded-full bg-surface-200 overflow-hidden">
             <div
-              className="h-full bg-accent transition-all duration-1000"
+              className="h-full bg-accent motion-safe:transition-[width] motion-safe:duration-1000"
               style={{ width: `${((stage + 1) / STAGES.length) * 90}%` }}
             />
           </div>
@@ -162,22 +153,19 @@ function ScanContent() {
       )}
 
       {!scanning && (
-        <div className="flex justify-end">
-          <Button size="lg" onClick={() => void runScan()} disabled={docs.length === 0}>
+        <div className="flex">
+          <Button className="w-full sm:w-auto" onClick={() => void runScan()} disabled={docs.length === 0}>
             Analyse with AI
-            <ArrowRight className="w-5 h-5" aria-hidden />
           </Button>
         </div>
       )}
 
-      <p className="text-xs text-surface-400 leading-relaxed">
-        Documents are sent securely to the ILMU Vision API for analysis and deleted immediately
-        after processing — nothing is stored. See the{" "}
-        <a href="/privacy" className="underline hover:text-accent">
-          privacy policy
-        </a>
-        .
-      </p>
+      <div className="space-y-2">
+        <p className="text-sm text-surface-400 leading-relaxed">
+          ILMU Vision processes your document to extract event details.
+        </p>
+        <Link href="/privacy" className="btn-ghost">Privacy policy</Link>
+      </div>
 
       <CameraCapture
         open={cameraOpen}
@@ -190,15 +178,6 @@ function ScanContent() {
         onSave={(updated) => setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))}
       />
     </div>
-  );
-}
-
-function CameraCaptureIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-      <circle cx="12" cy="13" r="3" />
-    </svg>
   );
 }
 

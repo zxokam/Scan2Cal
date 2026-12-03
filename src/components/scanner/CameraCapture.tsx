@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, RefreshCw, X, Check } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { dataUrlToDoc, fileBlobFromDataUrl } from "./imageProcessing";
+import { dataUrlToDoc } from "./imageProcessing";
 import type { ScanDocument } from "@/types";
 
 interface CameraCaptureProps {
@@ -99,31 +98,33 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
     <Modal
       open={open}
       onClose={onClose}
-      title="Scan with Camera"
+      title="Use camera"
       className="sm:max-w-xl"
       footer={
-        <>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="secondary" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}>
-            <RefreshCw className="w-4 h-4" aria-hidden />
             Flip camera
           </Button>
           <Button onClick={() => void capture()} disabled={!ready}>
-            <Camera className="w-4 h-4" aria-hidden />
             Capture photo
           </Button>
-        </>
+        </div>
       }
     >
       {error ? (
-        <div className="text-center py-8 space-y-4">
-          <p className="text-sm text-danger">{error}</p>
+        <div className="space-y-4 rounded-xl border border-surface-200 bg-surface-100 p-4">
+          <div className="space-y-1" role="status">
+            <p className="font-semibold">Camera unavailable</p>
+            <p className="text-sm text-surface-400">{error}</p>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             capture="environment"
             multiple
-            className="hidden"
+            hidden
             onChange={(e) => void onFallbackFile(e.target.files)}
           />
           <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
@@ -131,19 +132,22 @@ export function CameraCapture({ open, onClose, onCapture }: CameraCaptureProps) 
           </Button>
         </div>
       ) : (
-        <div className="relative rounded-xl overflow-hidden bg-black aspect-[3/4] sm:aspect-video">
+        <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#132043] sm:aspect-video">
           <video ref={videoRef} className="w-full h-full object-cover" playsInline muted aria-label="Camera preview" />
           {!ready && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="w-8 h-8 border-2 border-white/70 border-t-transparent rounded-full animate-spin" />
+            <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-medium text-white" role="status">
+              <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" aria-hidden />
+              Starting camera…
             </div>
           )}
           <div className="absolute inset-4 border-2 border-white/40 rounded-lg pointer-events-none" aria-hidden />
         </div>
       )}
-      <p className="text-xs text-surface-400 mt-3">
-        Tip: hold the device steady, keep the timetable flat and fill the frame.
-      </p>
+      {!error && (
+        <p className="mt-3 text-sm text-surface-400">
+          Hold the device steady and keep the document flat inside the frame.
+        </p>
+      )}
     </Modal>
   );
 }

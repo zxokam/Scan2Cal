@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Settings as SettingsIcon, Globe, Bell, Moon, Link2, Languages, Shield, LogOut, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/navigation/AppShell";
 import { ThemeToggle } from "@/components/ui/Controls";
 import { Button } from "@/components/ui/Button";
@@ -63,28 +63,22 @@ function SettingsContent() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-4 space-y-5">
-      <header className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center">
-          <SettingsIcon className="w-5 h-5" aria-hidden />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold">Settings</h1>
-          <p className="text-sm text-surface-400">Stored on this device only.</p>
-        </div>
+    <div className="page-wrap space-y-6 sm:space-y-8">
+      <header className="space-y-2">
+        <h1 className="page-title">Settings</h1>
+        <p className="text-surface-400">Manage your calendar connection and scan preferences.</p>
       </header>
 
-      {/* Google account */}
-      <section className="card p-4 sm:p-5 space-y-4">
-        <p className="text-sm font-medium flex items-center gap-2">
-          <Link2 className="w-4 h-4 text-accent" aria-hidden />
-          Google Calendar
-        </p>
+      <section className="card space-y-4 p-4 sm:p-6" aria-labelledby="google-account-title">
+        <h2 id="google-account-title" className="text-lg font-semibold">Google Calendar</h2>
         {loading ? (
-          <Skeleton className="h-10" />
+          <div role="status">
+            <span className="sr-only">Checking calendar connection…</span>
+            <Skeleton className="h-10" />
+          </div>
         ) : account ? (
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {account.picture ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={account.picture} alt="" width={40} height={40} className="w-10 h-10 rounded-full" referrerPolicy="no-referrer" />
@@ -97,18 +91,21 @@ function SettingsContent() {
                 <p className="text-sm font-medium truncate">{account.name ?? account.email}</p>
                 <p className="text-xs text-surface-400 truncate">{account.email}</p>
               </div>
-              <CheckCircle2 className="w-5 h-5 text-success ml-auto shrink-0" aria-label="Connected" />
+              <span className="chip bg-success/10 text-success sm:ml-auto">Connected</span>
             </div>
             <div>
               <label className="label" htmlFor="default-calendar">Default calendar</label>
               {calendars === null ? (
-                <Skeleton className="h-10" />
+                <div role="status">
+                  <span className="sr-only">Loading calendars…</span>
+                  <Skeleton className="h-10" />
+                </div>
               ) : calendars.length === 0 ? (
                 <p className="text-xs text-surface-400">No writable calendars found.</p>
               ) : (
                 <select
                   id="default-calendar"
-                  className="input"
+                  className="input sm:max-w-sm"
                   value={settings.defaultCalendarId ?? ""}
                   onChange={(e) => update({ defaultCalendarId: e.target.value || null })}
                 >
@@ -122,68 +119,39 @@ function SettingsContent() {
                 </select>
               )}
             </div>
-            <div className="flex gap-2">
-              <a href={connectUrl("/settings")} className="btn-secondary flex-1">
+            <div className="flex flex-wrap gap-2">
+              <a href={connectUrl("/settings")} className="btn-secondary">
                 Switch account
               </a>
               <Button variant="ghost" onClick={() => void disconnect()}>
-                <LogOut className="w-4 h-4" aria-hidden />
                 Disconnect
               </Button>
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            <p className="text-sm text-surface-400">
-              Connect your Google account to sync scanned events directly to your calendar.
-            </p>
-            <a href={connectUrl("/settings")} className="btn-primary w-full">
-              Connect Google Calendar
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <p className="font-semibold">Disconnected</p>
+              <p className="text-sm text-surface-400">Connect to sync reviewed events.</p>
+            </div>
+            <a href={connectUrl("/settings")} className="btn-primary">
+              Connect Google
             </a>
           </div>
         )}
       </section>
 
-      {/* Reminders */}
-      <section className="card p-4 sm:p-5 space-y-3">
-        <p className="text-sm font-medium flex items-center gap-2">
-          <Bell className="w-4 h-4 text-accent" aria-hidden />
-          Default reminders
-        </p>
-        <p className="text-xs text-surface-400">
-          Applied to new scans. Each event can override these.
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {REMINDER_CHOICES.map((r) => {
-            const active = settings.defaultReminders.includes(r.minutes);
-            return (
-              <button
-                key={r.minutes}
-                onClick={() => toggleDefaultReminder(r.minutes)}
-                aria-pressed={active}
-                className={cn(
-                  "px-3 py-2.5 rounded-xl text-xs font-medium border text-left transition-colors",
-                  active ? "bg-accent-soft text-accent border-accent" : "border-surface-300 hover:bg-surface-100"
-                )}
-              >
-                {r.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Timezone & language */}
-      <section className="card p-4 sm:p-5 space-y-4">
-        <p className="text-sm font-medium flex items-center gap-2">
-          <Globe className="w-4 h-4 text-accent" aria-hidden />
-          Region
-        </p>
-        <div>
-          <label className="label" htmlFor="tz">Timezone</label>
+      <section className="card space-y-4 p-4 sm:p-6" aria-labelledby="scan-defaults-title">
+        <h2 id="scan-defaults-title" className="text-xl font-semibold sm:text-2xl">Scan and event defaults</h2>
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <label className="block font-semibold" htmlFor="tz">Time zone</label>
+            <p id="timezone-description" className="text-sm text-surface-400">Used for extracted event times.</p>
+          </div>
           <select
             id="tz"
-            className="input"
+            className="input w-full sm:w-auto"
+            aria-describedby="timezone-description"
             value={settings.timezone}
             onChange={(e) => update({ timezone: e.target.value })}
           >
@@ -191,15 +159,12 @@ function SettingsContent() {
               <option key={tz} value={tz}>{tz}</option>
             ))}
           </select>
-          <p className="text-xs text-surface-400 mt-1">
-            Times detected in your documents are interpreted in this timezone.
-          </p>
         </div>
-        <div>
-          <span className="label">
-            <Languages className="w-3.5 h-3.5 inline mr-1" aria-hidden />
-            Document language
-          </span>
+        <div className="space-y-3 border-t border-surface-200 pt-4">
+          <div className="space-y-1">
+            <h3 className="font-semibold">Document language</h3>
+            <p className="text-sm text-surface-400">Helps interpret dates and event details.</p>
+          </div>
           <Segmented<"en" | "ms">
             ariaLabel="Document language"
             value={settings.language}
@@ -210,24 +175,37 @@ function SettingsContent() {
             ]}
           />
         </div>
+        <div className="space-y-3 border-t border-surface-200 pt-4">
+          <div className="space-y-1">
+            <h3 id="default-reminders-title" className="font-semibold">Default reminders</h3>
+            <p className="text-sm text-surface-400">Applied when adding events. Each event can override these.</p>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="default-reminders-title">
+            {REMINDER_CHOICES.map((r) => {
+              const active = settings.defaultReminders.includes(r.minutes);
+              return (
+                <Button
+                  key={r.minutes}
+                  type="button"
+                  variant="secondary"
+                  onClick={() => toggleDefaultReminder(r.minutes)}
+                  aria-pressed={active}
+                  className={cn(active && "border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft")}
+                >
+                  {r.label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
-      {/* Appearance */}
-      <section className="card p-4 sm:p-5 space-y-3">
-        <p className="text-sm font-medium flex items-center gap-2">
-          <Moon className="w-4 h-4 text-accent" aria-hidden />
-          Appearance
-        </p>
+      <section className="card space-y-4 p-4 sm:p-6" aria-labelledby="appearance-title">
+        <h2 id="appearance-title" className="text-xl font-semibold sm:text-2xl">Appearance</h2>
         <ThemeToggle />
-      </section>
-
-      {/* Privacy */}
-      <section className="card p-4 sm:p-5">
-        <a href="/privacy" className="flex items-center gap-2 text-sm font-medium hover:text-accent transition-colors">
-          <Shield className="w-4 h-4 text-accent" aria-hidden />
-          Privacy policy
-          <span className="ml-auto text-surface-400 text-xs">How your documents are processed →</span>
-        </a>
+        <div className="border-t border-surface-200 pt-3">
+          <Link href="/privacy" className="btn-ghost">Privacy policy</Link>
+        </div>
       </section>
     </div>
   );

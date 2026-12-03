@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/utils/misc";
 
 interface ModalProps {
@@ -18,6 +17,7 @@ interface ModalProps {
 const modalStack: symbol[] = [];
 
 export function Modal({ open, onClose, title, children, footer, className }: ModalProps) {
+  const reduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const idRef = useRef<symbol>(Symbol());
 
@@ -79,12 +79,12 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/40"
             onClick={onClose}
             aria-hidden
           />
@@ -94,29 +94,29 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            initial={{ opacity: 0, y: 40, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.98 }}
-            transition={{ type: "spring", damping: 28, stiffness: 350 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 4 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16, ease: "easeOut" }}
             className={cn(
-              "relative w-full sm:max-w-lg max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-surface-50 shadow-2xl",
+              "relative w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-2xl border border-surface-200 bg-surface-50 shadow-xl",
               className
             )}
           >
             <header className="flex items-center justify-between px-5 py-4 border-b border-surface-200">
-              <h2 className="text-base font-semibold">{title}</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 -m-1 rounded-lg hover:bg-surface-100 text-surface-400"
+                className="btn-ghost"
                 aria-label="Close dialog"
               >
-                <X className="w-5 h-5" />
+                Close
               </button>
             </header>
             <div className="overflow-y-auto px-5 py-4 flex-1">{children}</div>
             {footer && (
-              <footer className="px-5 py-4 border-t border-surface-200 flex gap-2 justify-end">
+              <footer className="px-5 py-4 border-t border-surface-200 flex flex-wrap gap-2 justify-end">
                 {footer}
               </footer>
             )}

@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, Copy, MapPin, Pencil, User } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import type { CalendarEvent } from "@/types";
 import { EVENT_COLORS, CATEGORY_LABELS } from "@/types";
-import { formatDateTimeHuman, MS_WEEKDAYS } from "@/utils/datetime";
+import { formatDateTimeHuman, isValidDateStr, MS_WEEKDAYS } from "@/utils/datetime";
 import { effectiveDate } from "@/utils/conflicts";
-import { cn } from "@/utils/misc";
+
+const dateMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 
 interface EventCardProps {
   event: CalendarEvent;
@@ -22,136 +23,102 @@ export function EventCard({ event: e, duplicate, conflict, onToggle, onEdit, onA
   if (!anchor && !e.deadline) missing.push("date");
   if (anchor && !e.startTime && !e.deadline) missing.push("time");
 
-  // date / recurrenceUntil / recurrenceStart are auto-resolved for weekly
-  // timetable sessions (anchored to next matching day, 14-week default)
+  // Weekly sessions can infer these fields from their weekday and term length.
   const uncertain = e.uncertainFields.filter(
     (f) => !["ai", "date", "recurrenceUntil", "recurrenceStart"].includes(f)
   );
+  const date = anchor ?? e.deadline?.split("T")[0];
+  const hasDate = date !== undefined && isValidDateStr(date);
+  const expiredRepeat = e.recurrence?.until && anchor && e.recurrence.until < anchor;
 
   return (
-    <li className={cn("card p-4 transition-opacity", !e.selected && "opacity-55")}>
-      <div className="flex items-start gap-3">
+    <li className="grid grid-cols-[1.5rem_2.75rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 py-4 first:pt-5 sm:grid-cols-[1.5rem_3.25rem_minmax(0,1fr)_auto] sm:gap-x-3">
+      <label className="flex min-h-11 cursor-pointer items-center justify-center">
         <input
           type="checkbox"
           checked={e.selected}
           onChange={onToggle}
           aria-label={`Include ${e.title} in sync`}
-          className="mt-1 w-4 h-4 accent-[var(--accent)] rounded"
+          className="h-5 w-5 rounded accent-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
+      </label>
+
+      <div className="rounded-lg bg-accent-soft px-1 py-2 text-center" aria-hidden>
+        <p className="text-base font-semibold leading-none text-accent">{hasDate ? date.slice(8) : "–"}</p>
+        <p className="mt-1 text-[11px] uppercase text-surface-400">
+          {hasDate ? dateMonth.format(new Date(`${date}T00:00:00Z`)) : "No date"}
+        </p>
+      </div>
+
+      <div className="min-w-0 space-y-1.5">
+        <h3 className="break-words text-sm font-semibold leading-snug sm:text-base">{e.title}</h3>
+        <p className="break-words text-sm leading-snug text-surface-400">
+          {e.deadline && !anchor
+            ? `Due ${e.deadline.replace("T", " at ")}`
+            : anchor
+              ? formatDateTimeHuman(anchor, e.startTime, e.endTime)
+              : "No date detected"}
+          {e.location && ` · ${e.location}`}
+        </p>
+        {(e.subject || e.subjectCode || e.organizer) && (
+          <p className="break-words text-xs text-surface-400">
+            {[e.subject, e.subjectCode, e.organizer].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {e.recurrence?.byDay?.length ? (
+          <p className="text-xs text-accent">Every {e.recurrence.byDay.map((d) => MS_WEEKDAYS[d]).join(", ")}</p>
+        ) : null}
+        {e.recurrence?.until && anchor && (
+          <p className={expiredRepeat ? "text-xs text-warn" : "text-xs text-accent"}>
+            {expiredRepeat
+              ? "Repeat rule expired. Syncs as a single event."
+              : `Repeats ${e.recurrence.freq} until ${e.recurrence.until}`}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-1.5">
+          {missing.length > 0 && <span className="chip bg-warn/10 text-warn">Missing {missing.join(" and ")}</span>}
+          {duplicate && <span className="chip bg-surface-100 text-surface-400">Possible duplicate</span>}
+          {conflict && <span className="chip bg-warn/10 text-warn">Overlap</span>}
+          {uncertain.length === 0 && !missing.length && !duplicate && !conflict && !expiredRepeat && (
+            <span className="chip bg-success/10 text-success">Ready</span>
+          )}
+          <span className="chip border border-surface-200 text-surface-400">
             <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
+              className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: EVENT_COLORS[e.colorId ?? "blueberry"]?.hex ?? "var(--accent)" }}
               aria-hidden
             />
-            <p className="text-sm font-medium truncate">{e.title}</p>
-            <span className="chip bg-surface-100 text-surface-400 border border-surface-200">
-              {CATEGORY_LABELS[e.category]}
-            </span>
-          </div>
-
-          <p className="text-sm text-surface-400 mt-1.5">
-            {e.deadline && !anchor
-              ? `Due ${e.deadline.replace("T", " at ")}`
-              : anchor
-                ? formatDateTimeHuman(anchor, e.startTime, e.endTime)
-                : "No date detected"}
-            {e.recurrence?.byDay?.length ? (
-              <span className="text-accent">
-                {" "}· every {e.recurrence.byDay.map((d) => MS_WEEKDAYS[d]).join(", ")}
-              </span>
-            ) : null}
-            {e.recurrence?.until && anchor && e.recurrence.until >= anchor ? (
-              <span className="text-accent">
-                {" "}· repeats {e.recurrence.freq} until {e.recurrence.until}
-              </span>
-            ) : null}
-            {e.recurrence?.until && anchor && e.recurrence.until < anchor && (
-              <span className="text-warn">
-                {" "}· repeat rule expired — syncs as a single event
-              </span>
-            )}
-          </p>
-
-          {(e.location || e.organizer || e.subject) && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-surface-400">
-              {e.subject && (
-                <span>
-                  {e.subject}
-                  {e.subjectCode ? ` (${e.subjectCode})` : ""}
-                </span>
-              )}
-              {e.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3 h-3" aria-hidden />
-                  {e.location}
-                </span>
-              )}
-              {e.organizer && (
-                <span className="inline-flex items-center gap-1">
-                  <User className="w-3 h-3" aria-hidden />
-                  {e.organizer}
-                </span>
-              )}
-            </div>
-          )}
-
-          {missing.length > 0 && (
-            <p className="text-xs text-warn mt-2 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
-              Missing {missing.join(" and ")} — tap edit to fill in.
-            </p>
-          )}
-          {uncertain.length > 0 && (
-            <p className="text-xs text-warn mt-1.5 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
-              AI is unsure about: {uncertain.join(", ")} — please verify.
-            </p>
-          )}
-          {duplicate && (
-            <p className="text-xs text-warn mt-1.5 flex items-center gap-1.5">
-              <Copy className="w-3.5 h-3.5" aria-hidden />
-              Possible duplicate of another detected event.
-            </p>
-          )}
-          {conflict && (
-            <p className="text-xs text-danger mt-1.5 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
-              Overlaps with another selected event.
-            </p>
-          )}
+            {CATEGORY_LABELS[e.category]}
+          </span>
         </div>
-        <div className="flex flex-col gap-1">
-          <button
-            onClick={onEdit}
-            className="p-2 rounded-lg hover:bg-surface-100 text-surface-400"
-            aria-label={`Edit ${e.title}`}
+        {uncertain.length > 0 && (
+          <p className="break-words text-xs text-warn">Review AI suggestions for {uncertain.join(", ")}.</p>
+        )}
+      </div>
+
+      <div className="col-start-3 flex flex-wrap gap-1 sm:col-start-4 sm:row-start-1 sm:flex-col sm:items-end">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onEdit}
+          className="bg-accent-soft !text-accent"
+          aria-label={`Edit ${e.title}`}
+        >
+          Edit
+        </Button>
+        {onAddSimilar && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onAddSimilar}
+            className="bg-accent-soft !text-accent"
+            aria-label={`Add another event like ${e.title}`}
           >
-            <Pencil className="w-4 h-4" />
-          </button>
-          {onAddSimilar && (
-            <button
-              onClick={onAddSimilar}
-              className="p-2 rounded-lg hover:bg-surface-100 text-surface-400"
-              aria-label={`Add another event like ${e.title}`}
-              title="Add similar event"
-            >
-              <CopyPlusIcon />
-            </button>
-          )}
-        </div>
+            Add similar
+          </Button>
+        )}
       </div>
     </li>
-  );
-}
-
-function CopyPlusIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="9" width="13" height="13" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-      <path d="M15.5 12.5v7M12 16h7" />
-    </svg>
   );
 }

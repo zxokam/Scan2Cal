@@ -2,37 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, ScanLine, CalendarCheck, Settings, CalendarPlus } from "lucide-react";
 import { cn } from "@/utils/misc";
 
 const NAV = [
-  { href: "/home", label: "Home", icon: Home },
-  { href: "/scan", label: "Scan", icon: ScanLine },
-  { href: "/review", label: "Review", icon: CalendarCheck },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/home", label: "Home" },
+  { href: "/scan", label: "Scan" },
+  { href: "/review", label: "Review" },
+  { href: "/settings", label: "Settings" },
 ];
 
-export function BottomNav() {
+function Navigation({ mobile = false }: { mobile?: boolean }) {
   const pathname = usePathname();
+
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-surface-50/95 backdrop-blur border-t border-surface-200"
       aria-label="Main navigation"
+      className={mobile ? "mobile-dock md:hidden" : "hidden md:block"}
     >
-      <ul className="grid grid-cols-4">
-        {NAV.map((item) => {
-          const active = pathname.startsWith(item.href);
+      <ul className={mobile ? "grid grid-cols-4 gap-1 rounded-xl border border-surface-200 p-2" : "flex gap-2"}>
+        {NAV.map(({ href, label }) => {
+          const active = pathname === href;
           return (
-            <li key={item.href}>
+            <li key={href} className="min-w-0">
               <Link
-                href={item.href}
+                href={href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
-                  active ? "text-accent" : "text-surface-400"
+                  active ? "btn-quiet" : "btn-secondary",
+                  mobile && "w-full px-1"
                 )}
               >
-                <item.icon className="w-5 h-5" aria-hidden />
-                {item.label}
+                {label}
               </Link>
             </li>
           );
@@ -42,62 +42,37 @@ export function BottomNav() {
   );
 }
 
-export function Sidebar() {
-  const pathname = usePathname();
-  return (
-    <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 z-40 flex-col border-r border-surface-200 bg-surface-50">
-      <Link href="/home" className="flex items-center gap-2.5 px-5 h-16 shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/assets/logos/logo-mark.svg"
-          alt="Scan2Cal logo"
-          className="w-8 h-8"
-          width={32}
-          height={32}
-        />
-        <span className="text-lg font-bold tracking-tight">Scan2Cal</span>
-      </Link>
-      <nav className="flex-1 px-3 space-y-1" aria-label="Main navigation">
-        {NAV.map((item) => {
-          const active = pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
-                active
-                  ? "bg-accent-soft text-accent"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-surface-100"
-              )}
-            >
-              <item.icon className="w-5 h-5" aria-hidden />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="p-3">
-        <Link href="/scan" className="btn-primary w-full">
-          <CalendarPlus className="w-4 h-4" aria-hidden />
-          New Scan
-        </Link>
-      </div>
-    </aside>
-  );
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
   return (
-    <div className="min-h-screen">
-      <Sidebar />
-      <div className="md:pl-60 pb-16 md:pb-0 flex flex-col min-h-screen">
-        <main className="flex-1">{children}</main>
-        <footer className="py-6 text-center text-xs text-surface-400">
-          Scan2Cal · Scan It. Schedule It.
-        </footer>
-      </div>
-      <BottomNav />
+    <div className="app-shell flex min-h-dvh flex-col">
+      <a href="#main-content" className="btn-primary sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-[60]">
+        Skip to content
+      </a>
+      <header className="bg-surface-50">
+        <div className="site-width flex min-h-[72px] items-center justify-between gap-3 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <Link href="/home" className="flex w-fit items-center gap-2 rounded-lg text-[17px] font-semibold">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/logos/logo-mark.svg" alt="" width={32} height={32} />
+            Scan2Cal
+          </Link>
+          <Navigation />
+          <Link href="/scan" className="btn-primary justify-self-end">
+            New scan
+          </Link>
+        </div>
+      </header>
+      <main id="main-content" className="flex-1" tabIndex={-1}>
+        {children}
+      </main>
+      <footer className="site-width flex items-center justify-between gap-4 pb-8 pt-6 text-[13px] font-semibold text-surface-400">
+        <span>Scan2Cal</span>
+        {pathname === "/privacy" ? <span>Privacy policy</span> : (
+          <Link href="/privacy" className="btn-quiet">Privacy</Link>
+        )}
+      </footer>
+      <Navigation mobile />
     </div>
   );
 }

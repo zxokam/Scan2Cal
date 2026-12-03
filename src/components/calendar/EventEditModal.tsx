@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Trash2, Repeat, Bell } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
@@ -94,9 +93,8 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
       footer={
         <>
           {onDelete && (
-            <Button variant="ghost" onClick={() => { onDelete(draft.id); onClose(); }} className="mr-auto text-danger">
-              <Trash2 className="w-4 h-4" aria-hidden />
-              Delete
+            <Button variant="ghost" onClick={() => { onDelete(draft.id); onClose(); }} className="mr-auto bg-danger/10 !text-danger hover:!bg-danger/15">
+              Delete event
             </Button>
           )}
           <Button variant="secondary" onClick={onClose}>
@@ -108,6 +106,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
         </>
       }
     >
+      <p className="mb-4 text-sm text-surface-400">Review the extracted details before saving.</p>
       <Segmented
         ariaLabel="Edit sections"
         value={tab}
@@ -119,6 +118,12 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
           { value: "reminders", label: "Reminders" },
         ]}
       />
+
+      {missing.length > 0 && (
+        <p className="mb-4 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
+          Missing {missing.join(" and ")}. Review the source before saving.
+        </p>
+      )}
 
       {tab === "details" && (
         <div className="space-y-4">
@@ -168,7 +173,7 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                   set({ date: isValidDateStr(e.target.value) ? e.target.value : null })
                 }
               />
-              <p className="text-[11px] text-surface-400 col-span-3 -mt-2">
+              <p className="mt-1 text-[11px] text-surface-400">
                 Blank is fine for weekly classes — it starts from the next matching day.
               </p>
             </div>
@@ -197,38 +202,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label" htmlFor="ev-deadline-date">Deadline date (optional)</label>
-              <input
-                id="ev-deadline-date"
-                type="date"
-                className="input"
-                value={deadlineDate}
-                onChange={(e) =>
-                  set({
-                    deadline: isValidDateStr(e.target.value)
-                      ? `${e.target.value}T${deadlineTime || "23:59"}`
-                      : null,
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="ev-deadline-time">Deadline time</label>
-              <input
-                id="ev-deadline-time"
-                type="time"
-                className="input"
-                value={deadlineTime}
-                onChange={(e) =>
-                  deadlineDate
-                    ? set({ deadline: `${deadlineDate}T${e.target.value || "23:59"}` })
-                    : undefined
-                }
-              />
-            </div>
-          </div>
           <div>
             <label className="label" htmlFor="ev-location">Location</label>
             <input
@@ -238,26 +211,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               maxLength={200}
               placeholder="e.g. Block C, Room 214"
               onChange={(e) => set({ location: e.target.value || undefined })}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="ev-organizer">Lecturer / organiser</label>
-            <input
-              id="ev-organizer"
-              className="input"
-              value={draft.organizer ?? ""}
-              maxLength={160}
-              onChange={(e) => set({ organizer: e.target.value || undefined })}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="ev-desc">Description</label>
-            <textarea
-              id="ev-desc"
-              className="input min-h-[72px]"
-              value={draft.description ?? ""}
-              maxLength={1000}
-              onChange={(e) => set({ description: e.target.value || undefined })}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -294,13 +247,71 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
               </div>
             </div>
           </div>
+          <details className="rounded-lg border border-surface-200">
+            <summary className="cursor-pointer rounded-lg px-3 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              Deadline, organiser and description
+            </summary>
+            <div className="space-y-4 border-t border-surface-200 p-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor="ev-deadline-date">Deadline date (optional)</label>
+                  <input
+                    id="ev-deadline-date"
+                    type="date"
+                    className="input"
+                    value={deadlineDate}
+                    onChange={(e) =>
+                      set({
+                        deadline: isValidDateStr(e.target.value)
+                          ? `${e.target.value}T${deadlineTime || "23:59"}`
+                          : null,
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="ev-deadline-time">Deadline time</label>
+                  <input
+                    id="ev-deadline-time"
+                    type="time"
+                    className="input"
+                    value={deadlineTime}
+                    onChange={(e) =>
+                      deadlineDate
+                        ? set({ deadline: `${deadlineDate}T${e.target.value || "23:59"}` })
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="ev-organizer">Lecturer / organiser</label>
+                <input
+                  id="ev-organizer"
+                  className="input"
+                  value={draft.organizer ?? ""}
+                  maxLength={160}
+                  onChange={(e) => set({ organizer: e.target.value || undefined })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="ev-desc">Description</label>
+                <textarea
+                  id="ev-desc"
+                  className="input min-h-[72px]"
+                  value={draft.description ?? ""}
+                  maxLength={1000}
+                  onChange={(e) => set({ description: e.target.value || undefined })}
+                />
+              </div>
+            </div>
+          </details>
         </div>
       )}
 
       {tab === "recurrence" && (
         <div className="space-y-4">
           <p className="text-sm text-surface-400 flex items-center gap-2">
-            <Repeat className="w-4 h-4 shrink-0" aria-hidden />
             Great for weekly classes — the event repeats until the semester end date you choose.
           </p>
           <div>
@@ -372,7 +383,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
                 />
                 {!draft.recurrence.until && (
                   <p className="text-xs text-surface-400 mt-1 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
                     Leave blank and it defaults to 14 weeks (a typical semester).
                   </p>
                 )}
@@ -428,7 +438,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
       {tab === "reminders" && (
         <div className="space-y-4">
           <p className="text-sm text-surface-400 flex items-center gap-2">
-            <Bell className="w-4 h-4 shrink-0" aria-hidden />
             Uses Google Calendar's own notification system. Max {MAX_REMINDERS_PER_EVENT} per event.
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -495,12 +504,6 @@ export function EventEditModal({ event, onClose, onSave, onDelete }: EventEditMo
         </div>
       )}
 
-      {missing.length > 0 && (
-        <p className="text-xs text-warn mt-4 flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5" aria-hidden />
-          Missing: {missing.join(", ")} — fill these in before syncing.
-        </p>
-      )}
     </Modal>
   );
 }
