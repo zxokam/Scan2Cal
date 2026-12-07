@@ -80,26 +80,26 @@ The AI is instructed to extract **only what is visibly present** and to flag any
 
 ## Technology stack
 
-| Layer | Technology | Role |
+| Layer | Technology | Purpose |
 |---|---|---|
-| Framework | [Next.js 14](https://nextjs.org/) (App Router) | Full-stack web application — pages and API routes in one codebase |
-| UI | [React 18](https://react.dev/), [Tailwind CSS](https://tailwindcss.com/), [Framer Motion](https://www.framer.com/motion/), [Lucide](https://lucide.dev/) | Component UI, styling, motion and iconography |
-| Calendar view | [FullCalendar](https://fullcalendar.io/) | In-app calendar preview of extracted events |
-| PDF processing | [pdf.js](https://mozilla.github.io/pdf.js/) | Client-side PDF-to-image conversion |
-| AI scanning | **ILMU Vision** (`ilmu-vision-v1.3`) | Core extraction engine — reads uploaded images and returns structured events |
-| Calendar integration | [Google Calendar API v3](https://developers.google.com/calendar) | OAuth 2.0 + PKCE sign-in and event creation in the user's calendar |
-| Language | [TypeScript](https://www.typescriptlang.org/) | Type safety across the entire codebase |
-| Testing | [Vitest](https://vitest.dev/) | 178 automated tests across 13 files (mocked external APIs) |
-| Deployment | [Railway](https://railway.app) | Hosting and CI/CD with health checks (`/api/health`) |
-| Design | [Figma](https://www.figma.com/) | UI/UX design — clean, minimal, mobile-first |
+| Framework | [Next.js 14](https://nextjs.org/) (App Router) | The web app — pages and backend routes in one codebase |
+| UI | [React 18](https://react.dev/), [Tailwind CSS](https://tailwindcss.com/), [Framer Motion](https://www.framer.com/motion/), [Lucide](https://lucide.dev/) | Building and styling the interface |
+| Calendar view | [FullCalendar](https://fullcalendar.io/) | Previewing extracted events on a calendar |
+| PDF processing | [pdf.js](https://mozilla.github.io/pdf.js/) | Turning uploaded PDFs into images, in the browser |
+| AI scanning | **ILMU Vision** (`ilmu-vision-v1.3`) | Reads the document and extracts the events |
+| Calendar integration | [Google Calendar API v3](https://developers.google.com/calendar) | Signs you in and adds events to your Google Calendar |
+| Language | [TypeScript](https://www.typescriptlang.org/) | Type safety across the codebase |
+| Testing | [Vitest](https://vitest.dev/) | 178 automated tests (external APIs mocked) |
+| Deployment | [Railway](https://railway.app) | Hosting the live app |
+| Design | [Figma](https://www.figma.com/) | Designing the clean, minimal interface |
 
 ## How ILMU AI powers Scan2Cal
 
-Scan2Cal was built with, and runs on, ILMU AI end to end:
+Scan2Cal was built with ILMU AI, and runs on it:
 
-- **ILMUcode (GLM 5.3)** — the AI coding assistant used throughout development: architecture and code generation, implementation, debugging, security hardening and problem-solving. The entire codebase in this repository was developed with ILMUcode as the pair-programming partner.
-- **ILMU Vision (`ilmu-vision-v1.3`)** — the core AI scanning technology. It analyses uploaded images via the ILMU API (`api.ilmu.ai/v1`, OpenAI-compatible), recognises timetable information and extracts structured scheduling details — titles, dates, times, venues, categories and weekly recurrence — in English and Bahasa Melayu. A strict system prompt forbids inventing dates and requires uncertain values to be flagged, which drives the review step.
-- **Google Calendar API** — turns the extracted events into real calendar entries in the user's own calendar.
+- **ILMUcode (GLM 5.3)** — the AI coding assistant used to build the entire app: writing the code, implementing features, fixing bugs and solving problems along the way.
+- **ILMU Vision (`ilmu-vision-v1.3`)** — the app's core scanning engine. When you upload a photo or PDF, ILMU Vision reads it and returns the events it finds — titles, dates, times and venues — in English or Bahasa Melayu. It is told to only extract what is actually visible, and to flag anything it is unsure about so you can check it.
+- **Google Calendar API** — takes the events you approve and adds them to your own Google Calendar.
 
 ## System architecture and workflow
 
@@ -146,21 +146,23 @@ railway.json       # Railway build/deploy + healthcheck config
 
 ## Application screenshots
 
-> **[SCREENSHOT PLACEHOLDER — Home page]** — landing page with Google account status and scan entry point
->
-> **[SCREENSHOT PLACEHOLDER — Scan page]** — upload/dropzone, camera capture and image editor
->
-> **[SCREENSHOT PLACEHOLDER — Review page]** — extracted events with edit modal, flagged fields and conflict warnings
->
-> **[SCREENSHOT PLACEHOLDER — Sync results]** — per-event Google Calendar sync summary
->
-> **[SCREENSHOT PLACEHOLDER — Settings]** — language, timezone, calendar picker and account management
+| Home — landing page | Scan — without a document |
+|:---:|:---:|
+| ![Home page](docs/screenshots/home.png) | ![Scan page without a document](docs/screenshots/scan-empty.png) |
 
-UI mockups from the Figma design phase are kept locally in the `design/` folder (not committed to this repository). Take screenshots of the live app above and commit them here to replace these placeholders.
+| Scan — with a document | Review — extracted events |
+|:---:|:---:|
+| ![Scan page with a document](docs/screenshots/scan-with-document.png) | ![Review page](docs/screenshots/review.png) |
+
+| Settings — Google Calendar | Settings — scan & event defaults |
+|:---:|:---:|
+| ![Settings page](docs/screenshots/settings.png) | ![Settings defaults](docs/screenshots/settings-defaults.png) |
 
 ## Demo video
 
-> **[VIDEO PLACEHOLDER]** — link a screen recording of the full flow: upload a timetable → AI extraction → review/edit → connect Google → sync → verify events in Google Calendar.
+[![Watch the demo](https://img.shields.io/badge/YouTube-Watch_the_demo-red?style=flat-square&logo=youtube)](https://youtu.be/FpbO5Zjph7s)
+
+**https://youtu.be/FpbO5Zjph7s** — a full walkthrough: upload a document → AI extraction → review and edit events → connect Google Calendar → sync.
 
 ## Local installation and setup
 
