@@ -91,7 +91,7 @@ The AI is instructed to extract **only what is visibly present** and to flag any
 | Language | [TypeScript](https://www.typescriptlang.org/) | Type safety across the codebase |
 | Testing | [Vitest](https://vitest.dev/) | 178 automated tests (external APIs mocked) |
 | Deployment | [Railway](https://railway.app) | Hosting the live app |
-| Design | [Figma](https://www.figma.com/) | Designing the clean, minimal interface |
+| Design | [Figma](https://www.figma.com/design/Mjqt99OgVNOPVx0tQIx8cy/Scan2Cal-%C2%B7-Website-redesign?node-id=23-5729&t=PBgbVZNQuLyM43xK-1) | Designing the clean, minimal interface — view the [design file](https://www.figma.com/design/Mjqt99OgVNOPVx0tQIx8cy/Scan2Cal-%C2%B7-Website-redesign?node-id=23-5729&t=PBgbVZNQuLyM43xK-1) |
 
 ## How ILMU AI powers Scan2Cal
 
@@ -284,7 +284,7 @@ The project was developed using **ILMUcode** — the AI coding assistant that ge
 - **[ILMUcode (GLM 5.3)](https://ilmu.ai)** — AI coding assistant used for all code generation, implementation, debugging and problem-solving throughout development.
 - **[ILMU Vision](https://docs.ilmu.ai)** (`ilmu-vision-v1.3`) — core AI scanning technology for analysing images and extracting schedule data.
 - **[Google Calendar API](https://developers.google.com/calendar)** — calendar integration and event creation.
-- **[Figma](https://www.figma.com/)** — UI/UX design.
+- **[Figma](https://www.figma.com/design/Mjqt99OgVNOPVx0tQIx8cy/Scan2Cal-%C2%B7-Website-redesign?node-id=23-5729&t=PBgbVZNQuLyM43xK-1)** — UI/UX design for the app.
 - **[Railway](https://railway.app)** — deployment and hosting.
 - **Open-source libraries:** [Next.js](https://nextjs.org/), [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Tailwind CSS](https://tailwindcss.com/), [FullCalendar](https://fullcalendar.io/), [pdf.js](https://mozilla.github.io/pdf.js/) (Mozilla), [Framer Motion](https://www.framer.com/motion/), [Lucide](https://lucide.dev/), [Vitest](https://vitest.dev/), [clsx](https://github.com/lukeed/clsx).
 
