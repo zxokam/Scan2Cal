@@ -254,6 +254,12 @@ npm run test && npm run typecheck && npm run build
 
 A university student receives their semester timetable as a photo in a class WhatsApp group: ten subjects across five days, some with weekly lab sessions at different venues, plus an exam schedule PDF and an assignment deadline list. With Scan2Cal, they open the app on their phone, take a photo of each page, and let ILMU Vision extract every session. They review the flagged fields (a smudged room number, one missing end time), set their semester end date so weekly classes stop correctly, and sync everything to their Google Calendar in under a minute — with reminders enabled. The same flow works for a retail worker photographing a shift roster, or anyone adding an event poster's details to their calendar.
 
+## Real user feedback
+
+Feedback collected from real users trying Scan2Cal is available here:
+
+**https://drive.google.com/drive/folders/1ZR54JAKzNsHnCQr7jZosT24PZjG_OScv?usp=sharing**
+
 ## Limitations and future improvements
 
 **Current limitations**
