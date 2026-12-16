@@ -1,0 +1,11 @@
+{
+  "name": "tool-dev-scan2cal-calendar",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Scan2Cal Google Calendar & Vision Executa plugin (zero external dependencies, Node 22+).",
+  "main": "plugin.mjs",
+  "bin": {
+    "tool-dev-scan2cal-calendar": "plugin.mjs"
+  }
+}

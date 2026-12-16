@@ -1,0 +1,25 @@
+{
+  "slug": "scan2cal",
+  "name": "Scan2Cal",
+  "version": "1.0.1",
+  "tagline": "Turn timetables, screenshots, deadlines and PDFs into Google Calendar events in seconds.",
+  "description": "Scan2Cal turns screenshots, class timetables, exam schedules, assignment deadlines, event posters and PDFs into structured Google Calendar events — powered natively by Anna's vision models, persistent storage, and centralized Google authorization.\n\n**What's inside**\n\n- **Interactive Scan2Cal Window** — drop images or PDFs (converted locally in-browser via pdf.js), crop/rotate photos, review flagged fields with conflict and duplicate detection, preview on a calendar grid, and export `.ics` files.\n- **Native Anna AI Vision** — extracts Malaysian and English schedules (`15 Mac 2026`, `8.30 pagi`, `2.30 petang`, weekly university grids) using your chosen Anna vision model on your own credits.\n- **Centralized Google Calendar Sync (`scan2cal-calendar` Executa)** — uses your connected Google account(s) from Anna's Settings → Authorizations, with multi-account selection, calendar picker, duplicate checks, colors, reminders, and weekly recurrence rules.\n- **Cross-Device Persistence (APS)** — keeps your preferences, active draft events, and recent sync history in Anna Persistent Storage.\n\n**Prerequisites**\n\n- Authorize a Google account with Calendar access in **Settings → Authorizations → Google** to sync directly to Google Calendar (or export `.ics` without connecting Google).",
+  "category": "productivity",
+  "logo_url": "https://cdn.anna.partners/production/app-logos/1245-scan2cal/20261216172159_1e0259f1.webp",
+  "cover_url": "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/home.png",
+  "screenshots": [
+    "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/home.png",
+    "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/scan-empty.png",
+    "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/scan-with-document.png",
+    "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/review.png",
+    "https://raw.githubusercontent.com/zxokam/Scan2Cal/main/docs/screenshots/settings-defaults.png"
+  ],
+  "homepage_url": "https://github.com/zxokam/Scan2Cal",
+  "support_url": "https://github.com/zxokam/Scan2Cal/issues",
+  "privacy_url": "https://github.com/zxokam/Scan2Cal#privacy",
+  "bundled_executas": {
+    "scan2cal-calendar": {
+      "path": "./executas/scan2cal-calendar"
+    }
+  }
+}

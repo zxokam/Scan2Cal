@@ -1,0 +1,71 @@
+{
+  "tool_id": "tool-dev-scan2cal-calendar",
+  "slug": "scan2cal-calendar",
+  "name": "Scan2Cal Calendar",
+  "version": "1.0.1",
+  "executa_type": "tool",
+  "type": "node",
+  "enabled": true,
+  "description": "Scan timetables/screenshots with Anna vision models and sync reviewed events to Google Calendar via Anna Platform Authorization.",
+  "runtime": {
+    "requires": {
+      "node": ">=22 <23"
+    },
+    "fallback": "fail"
+  },
+  "distribution": {
+    "active": "binary",
+    "profiles": {
+      "local": {
+        "type": "local",
+        "supports_protocol": true,
+        "capabilities": [
+          "list_accounts",
+          "list_calendars",
+          "sync_events",
+          "scan_schedule",
+          "export_ics"
+        ]
+      },
+      "binary": {
+        "type": "binary",
+        "executable_name": "scan2cal-calendar",
+        "supports_protocol": true,
+        "capabilities": [
+          "list_accounts",
+          "list_calendars",
+          "sync_events",
+          "scan_schedule",
+          "export_ics"
+        ],
+        "binary_artifacts": {
+          "linux-x86_64": {
+            "path": "dist/scan2cal-calendar-{version}-universal.tar.gz",
+            "entrypoint": "bin/scan2cal-calendar",
+            "format": "tar.gz"
+          },
+          "linux-aarch64": {
+            "path": "dist/scan2cal-calendar-{version}-universal.tar.gz",
+            "entrypoint": "bin/scan2cal-calendar",
+            "format": "tar.gz"
+          },
+          "darwin-arm64": {
+            "path": "dist/scan2cal-calendar-{version}-universal.tar.gz",
+            "entrypoint": "bin/scan2cal-calendar",
+            "format": "tar.gz"
+          },
+          "darwin-x86_64": {
+            "path": "dist/scan2cal-calendar-{version}-universal.tar.gz",
+            "entrypoint": "bin/scan2cal-calendar",
+            "format": "tar.gz"
+          },
+          "windows-x86_64": {
+            "path": "dist/scan2cal-calendar-{version}-universal.tar.gz",
+            "entrypoint": "bin/scan2cal-calendar.cmd",
+            "format": "tar.gz"
+          }
+        }
+      }
+    }
+  }
+}

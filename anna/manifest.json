@@ -1,0 +1,49 @@
+{
+  "schema": 4,
+  "required_executas": [
+    {
+      "tool_id": "bundled:scan2cal-calendar",
+      "min_version": "1.0.0",
+      "version": "latest"
+    }
+  ],
+  "optional_executas": [],
+  "system_prompt_addendum": "The user is using Scan2Cal, an app that turns screenshots, timetables, exam schedules, assignment deadlines and PDFs into Google Calendar events. Open the Scan2Cal window via open_app_view('main') when the user wants to upload, crop, review, edit or preview schedules visually. You can also call the bundled scan2cal-calendar Executa directly for headless chat workflows: use scan_schedule to extract events from an image URL or local image path (with Malaysian/English date support), list_accounts to see connected Google accounts, list_calendars to find destination calendars, sync_events ONLY after the user confirms the extracted events and any uncertain fields, and export_ics to generate an RFC 5545 calendar file. Never fabricate dates, times or locations that are not visibly present in the source document.",
+  "tags": [
+    "calendar",
+    "timetable",
+    "google-calendar",
+    "vision",
+    "productivity",
+    "students"
+  ],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "Scan2Cal",
+        "default": true,
+        "entry": "index.html",
+        "min_size": { "w": 390, "h": 520 },
+        "default_size": { "w": 960, "h": 680 },
+        "max_size": { "w": 1920, "h": 1200 },
+        "resizable": true,
+        "movable": true,
+        "single_instance": true,
+        "icon": "assets/logos/logo-mark.svg"
+      }
+    ],
+    "form_factors": ["desktop", "mobile"],
+    "browser_permissions": ["camera"],
+    "state_merge": "last_writer_wins"
+  },
+  "dev": {
+    "seed_storage": {},
+    "user_id": 1
+  }
+}

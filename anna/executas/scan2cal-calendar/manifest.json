@@ -1,0 +1,170 @@
+{
+  "name": "scan2cal-calendar",
+  "display_name": "Scan2Cal Calendar",
+  "version": "1.0.1",
+  "description": "Extract calendar events from timetable/deadline images via Anna vision models and sync them to Google Calendar via Anna Platform Authorization.",
+  "author": "Zaid (Scan2Cal)",
+  "homepage": "https://github.com/zxokam/Scan2Cal",
+  "icon": "📅",
+  "category": "productivity",
+  "license": "MIT",
+  "credentials": [
+    {
+      "name": "GOOGLE_ACCESS_TOKEN",
+      "display_name": "Google Calendar (via Anna Authorizations)",
+      "description": "Nothing to enter here. Connect your Google account with Calendar access on Settings → Authorizations → Google.",
+      "required": false,
+      "sensitive": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_accounts",
+      "description": "List the user's connected Google accounts in Anna (metadata only: account_id, email, label, is_default, status, scopes).",
+      "parameters": []
+    },
+    {
+      "name": "list_calendars",
+      "description": "List writable Google Calendars for the user's selected or default Anna-authorized Google account.",
+      "multi_account": true,
+      "parameters": [
+        {
+          "name": "account",
+          "type": "string",
+          "description": "Optional target Google account_id or email; omit for the user's default account.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "sync_events",
+      "description": "Create reviewed Scan2Cal events in a Google Calendar with duplicate protection, conflict warnings, reminders, colors, and recurrence rules.",
+      "multi_account": true,
+      "timeout": 120,
+      "parameters": [
+        {
+          "name": "events",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Array of reviewed CalendarEvent objects to sync (max 200).",
+          "required": true
+        },
+        {
+          "name": "calendar_id",
+          "type": "string",
+          "description": "Destination Google Calendar ID (e.g. 'primary' or a calendar ID from list_calendars).",
+          "required": true
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "description": "IANA timezone such as 'Asia/Kuala_Lumpur'.",
+          "required": false,
+          "default": "Asia/Kuala_Lumpur"
+        },
+        {
+          "name": "check_duplicates",
+          "type": "boolean",
+          "description": "Skip events that already exist in the target calendar.",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "check_conflicts",
+          "type": "boolean",
+          "description": "Return warnings when synced events overlap in time.",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "account",
+          "type": "string",
+          "description": "Optional target Google account_id or email; omit for the user's default account.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "scan_schedule",
+      "description": "Extract structured calendar events from timetable, exam schedule, poster, or deadline images using Anna's native vision model (no external AI key required).",
+      "timeout": 120,
+      "parameters": [
+        {
+          "name": "image_urls",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Public HTTPS image URLs (up to 8 total across all inputs).",
+          "required": false
+        },
+        {
+          "name": "image_paths",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Local image file paths accessible on the Agent (JPG, PNG, WEBP, GIF, max 15 MB each).",
+          "required": false
+        },
+        {
+          "name": "documents",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Optional inline images as [{ dataUrl, mimeType, name }].",
+          "required": false
+        },
+        {
+          "name": "language",
+          "type": "string",
+          "enum": [
+            "en",
+            "ms"
+          ],
+          "description": "Preferred output language ('en' or 'ms').",
+          "required": false,
+          "default": "en"
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "description": "IANA timezone for interpreting schedule times.",
+          "required": false,
+          "default": "Asia/Kuala_Lumpur"
+        },
+        {
+          "name": "model_hint",
+          "type": "string",
+          "description": "Optional vision model hint (e.g. 'gemini', 'gpt-4o', 'claude').",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "export_ics",
+      "description": "Generate an RFC 5545 .ics calendar string from reviewed Scan2Cal events.",
+      "parameters": [
+        {
+          "name": "events",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Array of CalendarEvent objects.",
+          "required": true
+        },
+        {
+          "name": "timezone",
+          "type": "string",
+          "description": "IANA timezone.",
+          "required": false,
+          "default": "Asia/Kuala_Lumpur"
+        }
+      ]
+    }
+  ]
+}

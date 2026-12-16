@@ -2,7 +2,7 @@
   "name": "scan2cal",
   "version": "1.0.0",
   "private": true,
-  "description": "Scan timetables, deadlines and documents into Google Calendar events.",
+  "description": "AI-powered Anna App that turns timetables, screenshots, deadlines, and PDFs into Google Calendar events.",
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
