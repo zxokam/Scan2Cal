@@ -3,11 +3,15 @@ node_modules/
 .pnp
 .pnp.js
 
-# next.js
-.next/
+# Anna local CLI cache & build outputs
+.anna/
+bundle/
+executas/scan2cal-calendar/dist/
+executas/scan2cal-calendar/.stage/
+
+# TypeScript / build
 out/
 build/
-next-env.d.ts
 *.tsbuildinfo
 
 # env & secrets — NEVER commit these

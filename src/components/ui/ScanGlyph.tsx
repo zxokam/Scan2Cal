@@ -1,6 +1,3 @@
-export function ScanGlyph({ className }: { className?: string }) {
-  return (
-    /* eslint-disable-next-line @next/next/no-img-element */
-    <img src="/assets/icons/scan.svg" alt="" width={24} height={24} className={className} />
-  );
+export function ScanGlyph({ className = "w-6 h-6" }: { className?: string }) {
+  return <img src="./assets/icons/scan.svg" alt="" width={24} height={24} className={className} />;
 }

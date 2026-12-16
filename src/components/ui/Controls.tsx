@@ -1,6 +1,5 @@
-"use client";
-
 import { Segmented } from "@/components/ui/Segmented";
+import { Button } from "@/components/ui/Button";
 import { useSettings, useGoogleSession } from "@/hooks/providers";
 import type { ThemeMode } from "@/types";
 
@@ -22,18 +21,16 @@ export function ThemeToggle() {
   );
 }
 
-export function GoogleConnectButton({
-  returnTo = "/",
-  compact = false,
-}: {
-  returnTo?: string;
-  compact?: boolean;
-}) {
-  const { account, connectUrl } = useGoogleSession();
-  if (account) return null;
+export function GoogleAuthAction({ compact = false }: { compact?: boolean }) {
+  const { loading, refresh } = useGoogleSession();
   return (
-    <a href={connectUrl(returnTo)} className={compact ? "btn-secondary" : "btn-primary"}>
-      {compact ? "Connect Google" : "Connect Google Calendar"}
-    </a>
+    <Button
+      type="button"
+      variant={compact ? "secondary" : "primary"}
+      disabled={loading}
+      onClick={() => void refresh()}
+    >
+      {loading ? "Checking…" : "Refresh status"}
+    </Button>
   );
 }

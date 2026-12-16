@@ -1,5 +1,9 @@
-"use client";
-
+/**
+ * Anna-native React providers replacing Scan2Cal's Next.js/cookie/localStorage providers.
+ * - Settings: persisted in Anna Persistent Storage (APS via `anna.storage`), synced with Anna theme & locale.
+ * - Google accounts: loaded from Anna Platform Authorization via the bundled `scan2cal-calendar` Executa.
+ * - Router: lightweight client state navigation (no `next/navigation`).
+ */
 import {
   createContext,
   useCallback,
@@ -8,24 +12,80 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { UserSettings, ThemeMode, GoogleAccount } from "@/types";
+import type { GoogleAccount, ThemeMode, UserSettings } from "@/types";
 import { DEFAULT_TIMEZONE } from "@/config";
+import {
+  apsGet,
+  apsSet,
+  connectAnnaRuntime,
+  type AnnaRuntimeHandle,
+} from "@/anna/runtime";
+import {
+  listGoogleAccounts,
+  type AnnaGoogleAccount,
+} from "@/anna/calendar";
 
-// ─── Settings ────────────────────────────────────────────────────────────────
+// ─── Navigation (lightweight SPA router inside Anna iframe) ─────────────────
 
-const SETTINGS_KEY = "s2c_settings";
+export type AppRoute = "/home" | "/scan" | "/review" | "/settings" | "/privacy";
 
-const DEFAULT_SETTINGS: UserSettings = {
+interface RouterContextValue {
+  route: AppRoute;
+  autoCamera: boolean;
+  navigate: (to: AppRoute, opts?: { camera?: boolean }) => void;
+  consumeAutoCamera: () => void;
+}
+
+const RouterContext = createContext<RouterContextValue | null>(null);
+
+export function useAppRouter(): RouterContextValue {
+  const ctx = useContext(RouterContext);
+  if (!ctx) throw new Error("useAppRouter must be used within RouterProvider");
+  return ctx;
+}
+
+export function RouterProvider({ children }: { children: React.ReactNode }) {
+  const [route, setRoute] = useState<AppRoute>("/home");
+  const [autoCamera, setAutoCamera] = useState(false);
+
+  const navigate = useCallback((to: AppRoute, opts?: { camera?: boolean }) => {
+    setAutoCamera(Boolean(opts?.camera));
+    setRoute(to);
+  }, []);
+
+  const consumeAutoCamera = useCallback(() => setAutoCamera(false), []);
+
+  const value = useMemo(
+    () => ({ route, autoCamera, navigate, consumeAutoCamera }),
+    [route, autoCamera, navigate, consumeAutoCamera]
+  );
+  return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
+}
+
+// ─── Settings (APS-backed + synced with Anna host theme/locale) ─────────────
+
+export interface AnnaUserSettings extends UserSettings {
+  defaultAccountId: string | null;
+  preferredVisionModel: string | null;
+}
+
+const SETTINGS_KEY = "settings";
+
+const DEFAULT_SETTINGS: AnnaUserSettings = {
   timezone: DEFAULT_TIMEZONE,
   language: "en",
   theme: "system",
   defaultCalendarId: null,
+  defaultAccountId: null,
+  preferredVisionModel: null,
   defaultReminders: [30],
 };
 
 interface SettingsContextValue {
-  settings: UserSettings;
-  update: (patch: Partial<UserSettings>) => void;
+  settings: AnnaUserSettings;
+  annaReady: boolean;
+  inAnnaHost: boolean;
+  update: (patch: Partial<AnnaUserSettings>) => void;
   reset: () => void;
 }
 
@@ -37,53 +97,94 @@ export function useSettings(): SettingsContextValue {
   return ctx;
 }
 
-function applyTheme(theme: ThemeMode) {
+function applyTheme(theme: ThemeMode, hostTheme?: "light" | "dark") {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const dark =
-    theme === "dark" ||
-    (theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
-  root.classList.toggle("dark", dark);
-  root.classList.toggle("light", !dark);
+  const resolved: "light" | "dark" =
+    theme === "dark"
+      ? "dark"
+      : theme === "light"
+        ? "light"
+        : hostTheme ??
+          (typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light");
+  root.dataset.theme = resolved;
+  root.classList.toggle("dark", resolved === "dark");
+  root.classList.toggle("light", resolved === "light");
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<AnnaUserSettings>(DEFAULT_SETTINGS);
+  const [hostTheme, setHostTheme] = useState<"light" | "dark" | undefined>(undefined);
+  const [hydrated, setHydrated] = useState(false);
+  const [annaReady, setAnnaReady] = useState(false);
+  const [inAnnaHost, setInAnnaHost] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<UserSettings>;
-        setSettings({ ...DEFAULT_SETTINGS, ...parsed });
+    let unsubTheme: (() => void) | undefined;
+    let unsubLocale: (() => void) | undefined;
+    let active = true;
+
+    void (async () => {
+      const anna: AnnaRuntimeHandle | null = await connectAnnaRuntime();
+      if (!active) return;
+
+      if (anna) {
+        setInAnnaHost(true);
+        void anna.window.set_title({ title: "Scan2Cal" }).catch(() => {});
+        if (anna.theme === "light" || anna.theme === "dark") {
+          setHostTheme(anna.theme);
+        }
+        unsubTheme = anna.onThemeChange?.(({ theme }) => setHostTheme(theme));
+        unsubLocale = anna.onLocaleChange?.(({ lang }) => {
+          if (lang?.toLowerCase().startsWith("ms")) {
+            setSettings((prev) => ({ ...prev, language: "ms" }));
+          }
+        });
       }
-    } catch { /* corrupted storage — keep defaults */ }
+
+      const saved = await apsGet<Partial<AnnaUserSettings>>(SETTINGS_KEY);
+      if (active && saved && typeof saved === "object") {
+        setSettings({ ...DEFAULT_SETTINGS, ...saved });
+      }
+      if (active) {
+        setHydrated(true);
+        setAnnaReady(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+      unsubTheme?.();
+      unsubLocale?.();
+    };
   }, []);
 
   useEffect(() => {
-    applyTheme(settings.theme);
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* storage full/blocked — non-fatal */ }
-  }, [settings]);
+    applyTheme(settings.theme, hostTheme);
+    if (!hydrated) return;
+    void apsSet(SETTINGS_KEY, settings).catch(() => {});
+  }, [settings, hostTheme, hydrated]);
 
   useEffect(() => {
-    if (settings.theme !== "system") return;
+    if (settings.theme !== "system" || hostTheme) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => applyTheme("system");
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, [settings.theme]);
+  }, [settings.theme, hostTheme]);
 
-  const update = useCallback((patch: Partial<UserSettings>) => {
+  const update = useCallback((patch: Partial<AnnaUserSettings>) => {
     setSettings((s) => ({ ...s, ...patch }));
   }, []);
 
   const reset = useCallback(() => setSettings(DEFAULT_SETTINGS), []);
 
-  const value = useMemo(() => ({ settings, update, reset }), [settings, update, reset]);
+  const value = useMemo(
+    () => ({ settings, annaReady, inAnnaHost, update, reset }),
+    [settings, annaReady, inAnnaHost, update, reset]
+  );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
@@ -130,14 +231,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
 }
 
-// ─── Google session ─────────────────────────────────────────────────────────
+// ─── Google session (centralized Anna Platform Authorization) ────────────────
 
 interface GoogleSessionValue {
+  accounts: AnnaGoogleAccount[];
+  selectedAccountId: string | null;
+  selectAccount: (accountId: string) => void;
   account: GoogleAccount | null;
   loading: boolean;
+  note: string | null;
   refresh: () => Promise<void>;
-  disconnect: () => Promise<void>;
-  connectUrl: (returnTo?: string) => string;
 }
 
 const GoogleSessionContext = createContext<GoogleSessionValue | null>(null);
@@ -149,45 +252,57 @@ export function useGoogleSession(): GoogleSessionValue {
 }
 
 export function GoogleSessionProvider({ children }: { children: React.ReactNode }) {
-  const [account, setAccount] = useState<GoogleAccount | null>(null);
+  const { settings, update, annaReady } = useSettings();
+  const [accounts, setAccounts] = useState<AnnaGoogleAccount[]>([]);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const { push } = useToast();
+  const [note, setNote] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch("/api/auth/session", { cache: "no-store" });
-      const data = (await res.json()) as { connected: boolean; account?: GoogleAccount };
-      setAccount(data.connected ? data.account ?? null : null);
-    } catch {
-      setAccount(null);
+      const res = await listGoogleAccounts();
+      const list = Array.isArray(res.accounts) ? res.accounts : [];
+      setAccounts(list);
+      setNote(res.note ?? null);
+      if (list.length > 0) {
+        const preferred = list.find((a) => a.account_id === settings.defaultAccountId);
+        const def = list.find((a) => a.is_default);
+        const picked = preferred ?? def ?? list[0];
+        setSelectedAccountId(picked.account_id);
+      } else {
+        setSelectedAccountId(null);
+      }
+    } catch (err) {
+      setAccounts([]);
+      setSelectedAccountId(null);
+      setNote(err instanceof Error ? err.message : "Could not check Anna Google authorizations.");
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  const disconnect = useCallback(async () => {
-    try {
-      await fetch("/api/auth/session", { method: "DELETE" });
-      setAccount(null);
-      push({ title: "Disconnected", description: "Your Google account has been disconnected.", variant: "info" });
-    } catch {
-      push({ title: "Could not disconnect", description: "Please try again.", variant: "error" });
-    }
-  }, [push]);
-
-  const connectUrl = useCallback((returnTo = "/") => {
-    return `/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`;
-  }, []);
+  }, [settings.defaultAccountId]);
 
   useEffect(() => {
+    if (!annaReady) return;
     void refresh();
-  }, [refresh]);
+  }, [annaReady, refresh]);
+
+  const selectAccount = useCallback(
+    (accountId: string) => {
+      setSelectedAccountId(accountId);
+      update({ defaultAccountId: accountId, defaultCalendarId: null });
+    },
+    [update]
+  );
+
+  const activeRaw = accounts.find((a) => a.account_id === selectedAccountId) ?? accounts[0] ?? null;
+  const account: GoogleAccount | null = activeRaw
+    ? { email: activeRaw.email || activeRaw.label || activeRaw.account_id, name: activeRaw.label }
+    : null;
 
   const value = useMemo(
-    () => ({ account, loading, refresh, disconnect, connectUrl }),
-    [account, loading, refresh, disconnect, connectUrl]
+    () => ({ accounts, selectedAccountId, selectAccount, account, loading, note, refresh }),
+    [accounts, selectedAccountId, selectAccount, account, loading, note, refresh]
   );
-  return (
-    <GoogleSessionContext.Provider value={value}>{children}</GoogleSessionContext.Provider>
-  );
+  return <GoogleSessionContext.Provider value={value}>{children}</GoogleSessionContext.Provider>;
 }

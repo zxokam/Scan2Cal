@@ -1,62 +1,76 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import type { CalendarEvent, ScanDocument, ScanResult } from "@/types";
-
 /**
- * Scan workflow state, persisted in sessionStorage so reviewed events survive
- * the OAuth redirect (Google → callback → back to /review) without any
- * database. Documents themselves are NOT persisted — only extracted events.
+ * Scan workflow state persisted in Anna Persistent Storage (APS) instead of sessionStorage,
+ * so scanned events and recent sync history survive window reloads and sync across devices.
  */
-const EVENTS_KEY = "s2c_events";
-const DOCS_KEY = "s2c_scan_docs";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { CalendarEvent, ScanDocument, ScanResult } from "@/types";
+import { apsDelete, apsGet, apsSet } from "@/anna/runtime";
 
-function read<T>(key: string): T | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
+const EVENTS_KEY = "draft_events";
+const HISTORY_KEY = "scan_history";
+
+export interface ScanHistoryEntry {
+  syncedAt: string;
+  calendarId: string;
+  accountId?: string | null;
+  added: number;
+  duplicates: number;
+  failed: number;
+  titles: string[];
 }
 
-function write(key: string, value: unknown): void {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // sessionStorage full (large dataUrl) — fail soft, events matter most
-  }
+interface ScanWorkflowValue {
+  events: CalendarEvent[];
+  docs: ScanDocument[];
+  history: ScanHistoryEntry[];
+  setDocs: (docs: ScanDocument[]) => void;
+  setScanResult: (result: ScanResult) => void;
+  updateEvents: (updater: (prev: CalendarEvent[]) => CalendarEvent[]) => void;
+  refreshHistory: () => Promise<void>;
+  clearAll: () => void;
+  hydrated: boolean;
 }
 
-export function useScanWorkflow() {
+const ScanWorkflowContext = createContext<ScanWorkflowValue | null>(null);
+
+export function ScanWorkflowProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [docs, setDocs] = useState<ScanDocument[]>([]);
+  const [history, setHistory] = useState<ScanHistoryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
+  const refreshHistory = useCallback(async () => {
+    const saved = await apsGet<ScanHistoryEntry[]>(HISTORY_KEY);
+    if (Array.isArray(saved)) setHistory(saved);
+  }, []);
+
   useEffect(() => {
-    setEvents(read<CalendarEvent[]>(EVENTS_KEY) ?? []);
-    setDocs(read<ScanDocument[]>(DOCS_KEY) ?? []);
-    setHydrated(true);
+    let active = true;
+    void (async () => {
+      const [savedEvents, savedHistory] = await Promise.all([
+        apsGet<CalendarEvent[]>(EVENTS_KEY),
+        apsGet<ScanHistoryEntry[]>(HISTORY_KEY),
+      ]);
+      if (!active) return;
+      if (Array.isArray(savedEvents)) setEvents(savedEvents);
+      if (Array.isArray(savedHistory)) setHistory(savedHistory);
+      setHydrated(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const persist = useCallback((next: CalendarEvent[]) => {
-    write(EVENTS_KEY, next);
-    // keep in state too
+    void apsSet(EVENTS_KEY, next).catch(() => {});
   }, []);
 
   const setScanResult = useCallback(
     (result: ScanResult) => {
-      const withDefaults = result.events.map((e) => ({
-        ...e,
-        selected: true,
-      }));
+      const withDefaults = result.events.map((e) => ({ ...e, selected: true }));
       setEvents(withDefaults);
       persist(withDefaults);
-      // documents are not persisted after scan completes
       setDocs([]);
-      try {
-        sessionStorage.removeItem(DOCS_KEY);
-      } catch { /* ignore */ }
     },
     [persist]
   );
@@ -75,11 +89,19 @@ export function useScanWorkflow() {
   const clearAll = useCallback(() => {
     setEvents([]);
     setDocs([]);
-    try {
-      sessionStorage.removeItem(EVENTS_KEY);
-      sessionStorage.removeItem(DOCS_KEY);
-    } catch { /* ignore */ }
+    void apsDelete(EVENTS_KEY).catch(() => {});
   }, []);
 
-  return { events, docs, setDocs, setScanResult, updateEvents, clearAll, hydrated };
+  const value = useMemo(
+    () => ({ events, docs, history, setDocs, setScanResult, updateEvents, refreshHistory, clearAll, hydrated }),
+    [events, docs, history, setScanResult, updateEvents, refreshHistory, clearAll, hydrated]
+  );
+
+  return createElement(ScanWorkflowContext.Provider, { value }, children);
+}
+
+export function useScanWorkflow(): ScanWorkflowValue {
+  const ctx = useContext(ScanWorkflowContext);
+  if (!ctx) throw new Error("useScanWorkflow must be used within ScanWorkflowProvider");
+  return ctx;
 }

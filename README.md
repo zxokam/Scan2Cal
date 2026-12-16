@@ -13,7 +13,7 @@ Turn timetables, screenshots, deadlines, and PDFs into Google Calendar events �
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38bdf8?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
 [![Google Calendar API](https://img.shields.io/badge/Google-Calendar_API-4285F4?style=flat-square&logo=googlecalendar&logoColor=white)](https://developers.google.com/calendar)
-[![Tests](https://img.shields.io/badge/Tests-183_passing-4ade80?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-79_passing-4ade80?style=flat-square)](#testing)
 
 </div>
 
@@ -60,7 +60,7 @@ Built natively for **Anna** (`@zxokam/scan2cal`), Scan2Cal runs with **zero exte
 
 ## Architecture
 
-Scan2Cal for Anna lives in [`anna/`](anna/) as a static SPA UI bundle plus a bundled stdio JSON-RPC 2.0 Executa (`scan2cal-calendar`), reusing the core React components, domain validation, conflict detection, and `.ics` generator from [`src/`](src/).
+Scan2Cal is packaged at the repository root as an Anna static SPA UI bundle (`bundle/`) plus a bundled stdio JSON-RPC 2.0 Executa ([`executas/scan2cal-calendar/`](executas/scan2cal-calendar/)).
 
 ```mermaid
 flowchart TD
@@ -112,42 +112,41 @@ flowchart TD
 | Frontend | [React 18](https://react.dev/), [Vite](https://vitejs.dev/), [TypeScript](https://www.typescriptlang.org/), [Tailwind CSS](https://tailwindcss.com/) | Static SPA bundle for Anna desktop & mobile windows |
 | Calendar preview | [FullCalendar](https://fullcalendar.io/) | Visual preview of extracted events |
 | PDF processing | [pdf.js](https://mozilla.github.io/pdf.js/) | Client-side PDF-to-image conversion |
-| Testing | [Vitest](https://vitest.dev/) | 183 automated tests (178 core + 5 Anna/Executa) |
+| Testing | [Vitest](https://vitest.dev/) | Automated tests covering domain logic, Anna adapters, and Executa stdio protocol |
 | Design | [Figma](https://www.figma.com/design/Mjqt99OgVNOPVx0tQIx8cy/Scan2Cal-%C2%B7-Website-redesign?node-id=23-5729&t=PBgbVZNQuLyM43xK-1) | Component system and responsive light/dark layouts |
 
 ## Project structure
 
 ```text
-anna/                                   # Native Anna App + bundled Executa
-  app.json                              # Anna App Store listing metadata & bundled_executas
-  manifest.json                         # Anna App manifest (schema 4, desktop + mobile, camera)
-  src/
-    anna/                               # Anna runtime, Vision LLM, and Calendar Executa adapters
-    pages/ components/ hooks/ styles/   # SPA views matching the Scan2Cal Figma design
-  executas/scan2cal-calendar/           # Zero-dependency Node 22 JSON-RPC 2.0 v2 Executa
-    plugin.mjs executa.json manifest.json lib/ bin/
-  scripts/package-executa.mjs           # Builds universal 0755 tar.gz archive for Anna CDN
-  tests/                                # Executa subprocess & Anna adapter tests
-src/                                    # Shared UI components, domain utils & standalone web app
-tests/                                  # Core domain test suite (178 tests)
-public/                                 # Logos, icons, and pdf.js worker
+app.json                                # Anna App Store listing metadata & bundled_executas
+manifest.json                           # Anna App manifest (schema 4, desktop + mobile, camera)
+index.html                              # Static SPA entry for Anna windows
+src/
+  anna/                                 # Anna runtime, Vision LLM, and Calendar Executa adapters
+  pages/                                # Home, Scan, Review, Settings, and Privacy views
+  components/                           # Scanner, calendar preview/editor, navigation, and UI primitives
+  hooks/ utils/ types/ config/ styles/  # APS storage hooks, date/conflict/ICS utils, Figma CSS tokens
+executas/scan2cal-calendar/             # Zero-dependency Node 22 JSON-RPC 2.0 v2 Executa
+  plugin.mjs executa.json manifest.json lib/ bin/
+scripts/package-executa.mjs             # Builds universal 0755 tar.gz archive for Anna CDN
+public/                                 # Logos, icons, anna-tool-ids.js, and pdf.js worker
+tests/                                  # Domain, component, Anna adapter, and Executa tests
 ```
 
-## Local development (Anna)
+## Local development
 
 **Requirements:** Node.js 22+ and `uv` (for `anna-app dev`'s local runtime bridge).
 
 ```bash
-# Install shared dependencies at repo root
+# 1. Install dependencies
 npm install
 
-# Build, test, and strictly validate the Anna bundle
-cd anna
+# 2. Build, test, and strictly validate the Anna bundle
 npm run build
 npm test && npm run typecheck
 npm run validate
 
-# Run inside Anna's local dev harness (http://localhost:5180)
+# 3. Run inside Anna's local dev harness (http://localhost:5180)
 npx @anna-ai/cli login --host https://anna.partners
 npm run dev:aps
 ```
@@ -155,29 +154,19 @@ npm run dev:aps
 ### Packaging & publishing to Anna
 
 ```bash
-cd anna
 npm run build
 npm run package:executa
 npx @anna-ai/cli apps publish --profile binary
 ```
 
-<details>
-<summary><strong>Standalone web version (optional)</strong></summary>
-
-The original standalone Next.js web app still lives untouched in [`src/`](src/) and can run independently outside Anna (`npm run dev` at the repo root with your own vision API key and Google OAuth credentials in `.env`). See [`.env.example`](.env.example) for standalone environment variables.
-
-</details>
+> Looking for the original standalone Next.js web version? It is preserved on the [`standalone-railway`](https://github.com/zxokam/Scan2Cal/tree/standalone-railway) branch.
 
 ## Testing
 
-The automated test suite (**183 tests** across root + `anna/`) covers Malaysian/English date & time parsing, recurrence expansion with semester breaks and excluded dates, AI response validation and anti-hallucination guards, duplicate and conflict detection, RFC 5545 `.ics` escaping, Anna vision/calendar adapters, and end-to-end stdio JSON-RPC v2 Executa execution against mocked Google Calendar APIs.
+The automated test suite covers Malaysian/English date & time parsing, recurrence expansion with semester breaks and excluded dates, AI response validation and anti-hallucination guards, duplicate and conflict detection, RFC 5545 `.ics` escaping, Anna vision/calendar adapters, and end-to-end stdio JSON-RPC v2 Executa execution against mocked Google Calendar APIs.
 
 ```bash
-# Core test suite (178 tests)
-npm test
-
-# Anna App & Executa test suite (5 tests)
-npm --prefix anna test && npm --prefix anna run typecheck && npm --prefix anna run validate
+npm test && npm run typecheck && npm run validate
 ```
 
 ## Real-world use case
@@ -203,7 +192,7 @@ A university student receives their semester timetable as a photo in a class Wha
 
 - **[Anna](https://anna.partners)** — platform runtime, native AI vision models, centralized Google authorization, and persistent storage.
 - **[Figma](https://www.figma.com/design/Mjqt99OgVNOPVx0tQIx8cy/Scan2Cal-%C2%B7-Website-redesign?node-id=23-5729&t=PBgbVZNQuLyM43xK-1)** — UI/UX design system.
-- **Open-source libraries:** React, Vite, TypeScript, Tailwind CSS, FullCalendar, pdf.js, Lucide, Vitest, and Next.js.
+- **Open-source libraries:** React, Vite, TypeScript, Tailwind CSS, FullCalendar, pdf.js, Lucide, and Vitest.
 
 ---
 

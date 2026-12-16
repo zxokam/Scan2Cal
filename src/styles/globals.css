@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  --font-roboto: "Roboto";
   --canvas: #f5f7fa;
   --ink: #151b2b;
   --s50: #ffffff;
@@ -44,7 +45,11 @@
 }
 
 html { color-scheme: light; }
-html.dark { color-scheme: dark; }
+html.dark, :root[data-theme="dark"] { color-scheme: dark; }
+
+.anna-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
 
 body {
   @apply antialiased;

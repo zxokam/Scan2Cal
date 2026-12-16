@@ -120,7 +120,7 @@ export async function pdfToDocuments(file: File, onProgress?: (page: number, tot
   }
   const pdfjs = await import("pdfjs-dist");
   // Worker served from /public (bundling the .mjs worker breaks Terser)
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+  pdfjs.GlobalWorkerOptions.workerSrc = "./pdfjs/pdf.worker.min.mjs";
 
   const buf = await file.arrayBuffer();
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
